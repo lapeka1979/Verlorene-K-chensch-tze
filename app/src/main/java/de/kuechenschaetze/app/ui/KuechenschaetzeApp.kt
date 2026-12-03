@@ -1,35 +1,109 @@
 package de.kuechenschaetze.app.ui
 
-import androidx.compose.animation.Crossfade
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 
 @Composable
 fun KuechenschaetzeApp() {
     var buchOffen by rememberSaveable { mutableStateOf(false) }
+    var kapitel by rememberSaveable { mutableStateOf<Kapitel?>(null) }
+    val aufklappen = remember { Animatable(if (buchOffen) 1f else 0f) }
+    val scope = rememberCoroutineScope()
+
+    fun oeffnen() {
+        if (aufklappen.isRunning) return
+        buchOffen = true
+        scope.launch { aufklappen.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
+    }
+
+    fun schliessen() {
+        if (aufklappen.isRunning) return
+        kapitel = null
+        scope.launch {
+            aufklappen.animateTo(0f, tween(1300, easing = FastOutSlowInEasing))
+            buchOffen = false
+        }
+    }
 
     MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Gold,
-            background = LederDunkel,
-            surface = Leder,
-        )
+        colorScheme = darkColorScheme(primary = Gold, background = LederDunkel, surface = Leder),
     ) {
-        Crossfade(
-            targetState = buchOffen,
-            animationSpec = tween(durationMillis = 900),
-            label = "Buch",
-        ) { offen ->
-            if (offen) {
-                ErsteSeite(onSchliessen = { buchOffen = false })
-            } else {
-                Buchdeckel(onOeffnen = { buchOffen = true })
+        BackHandler(enabled = buchOffen) {
+            if (kapitel != null) kapitel = null else schliessen()
+        }
+
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            // Innenseiten (liegen unter dem Deckel)
+            if (aufklappen.value > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = aufklappen.value
+                            val s = 0.92f + 0.08f * p
+                            scaleX = s
+                            scaleY = s
+                            alpha = 0.3f + 0.7f * p
+                        },
+                ) {
+                    AnimatedContent(
+                        targetState = kapitel,
+                        transitionSpec = {
+                            val vor = targetState != null
+                            (slideInHorizontally(tween(450)) { if (vor) it else -it / 3 } + fadeIn(tween(450))) togetherWith
+                                (slideOutHorizontally(tween(450)) { if (vor) -it / 3 else it } + fadeOut(tween(350)))
+                        },
+                        label = "Seiten",
+                    ) { aktuell ->
+                        if (aktuell == null) {
+                            Inhaltsverzeichnis(
+                                onKapitel = { kapitel = it },
+                                onSchliessen = { schliessen() },
+                            )
+                        } else {
+                            KapitelSeite(aktuell, onZurueck = { kapitel = null })
+                        }
+                    }
+                }
+            }
+
+            // Deckel klappt an der linken Kante auf
+            if (aufklappen.value < 1f) {
+                Buchdeckel(
+                    onOeffnen = { oeffnen() },
+                    modifier = Modifier.graphicsLayer {
+                        val winkel = -180f * aufklappen.value
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        rotationY = winkel
+                        cameraDistance = 14f * density
+                        alpha = if (winkel < -88f) 0f else 1f
+                    },
+                )
             }
         }
     }

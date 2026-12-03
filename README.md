@@ -21,6 +21,8 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
 
 ## Technik
 
+- Schriften Cinzel, Cinzel Decorative und EB Garamond liegen in der App (SIL Open Font License, siehe `docs/lizenzen/`)
+
 - Kotlin, Jetpack Compose, Package `de.kuechenschaetze.app`
 - minSdk 30, Ziel Android 15 (SDK 35)
 - Room kommt mit Phase 3 (Rezepte) dazu
@@ -28,5 +30,5 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
 ## Stand
 
 - [x] Phase 1: Projekt + automatischer APK-Bau
-- [ ] Phase 2: Magisches Buch (erster Buchdeckel mit Çınarbaum ist da, Intro/Outro folgen)
+- [ ] Phase 2: Magisches Buch (Ledereinband, Goldprägung, aufklappender Deckel und Inhaltsverzeichnis sind da; Intro/Outro folgen)
 - [ ] Phase 3–8: Rezepte, Rechner, Bilder/PDF, Import/Export, Sync, Tests
