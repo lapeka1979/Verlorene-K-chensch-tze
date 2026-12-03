@@ -1,2 +1,32 @@
-# Verlorene-K-chensch-tze
-Verlorene Küchenschätze
+# Verlorene Küchenschätze
+
+Android-App für Familienrezepte im Stil eines alten Lederbuchs.
+Kostenlos, ohne Werbung, ohne Konto, komplett offline.
+
+## APK aufs Handy holen (ohne selbst zu bauen)
+
+Bei jeder Änderung baut GitHub automatisch eine fertige APK.
+
+1. Im Repo oben auf **Actions** tippen und den obersten grünen Lauf „APK bauen“ öffnen.
+2. Unten bei **Artifacts** auf `Kuechenschaetze-APK-…` tippen. Es lädt eine ZIP-Datei.
+3. ZIP öffnen, die `.apk` darin antippen und installieren
+   (beim ersten Mal „Installation aus dieser Quelle erlauben“ bestätigen).
+
+Sobald Änderungen in `main` sind, gibt es die APK zusätzlich unter **Releases**
+direkt als `.apk` (ohne ZIP).
+
+Alle APKs sind mit demselben Schlüssel signiert (`app/debug.keystore`),
+daher lassen sich neue Versionen einfach über die alte installieren.
+Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
+
+## Technik
+
+- Kotlin, Jetpack Compose, Package `de.kuechenschaetze.app`
+- minSdk 30, Ziel Android 15 (SDK 35)
+- Room kommt mit Phase 3 (Rezepte) dazu
+
+## Stand
+
+- [x] Phase 1: Projekt + automatischer APK-Bau
+- [ ] Phase 2: Magisches Buch (erster Buchdeckel mit Çınarbaum ist da, Intro/Outro folgen)
+- [ ] Phase 3–8: Rezepte, Rechner, Bilder/PDF, Import/Export, Sync, Tests

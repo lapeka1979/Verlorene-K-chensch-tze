@@ -1,0 +1,48 @@
+name: APK bauen
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Java 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Debug-APK bauen
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: APK benennen
+        run: cp app/build/outputs/apk/debug/app-debug.apk "Kuechenschaetze-${{ github.run_number }}.apk"
+
+      - name: APK zum Herunterladen bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kuechenschaetze-APK-${{ github.run_number }}
+          path: Kuechenschaetze-*.apk
+
+      # Nur auf main: zusätzlich als Release, damit die APK direkt am Handy ladbar ist (ohne ZIP).
+      - name: Release erstellen (nur main)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Küchenschätze Build ${{ github.run_number }}
+          prerelease: true
+          files: Kuechenschaetze-*.apk
