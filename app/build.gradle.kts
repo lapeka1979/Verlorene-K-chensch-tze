@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 // Jeder Build auf GitHub bekommt eine höhere Versionsnummer,
@@ -67,4 +68,14 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+
+    // Datenbank für die Rezepte (liegt nur auf dem Gerät)
+    val room = "2.7.1"
+    implementation("androidx.room:room-runtime:$room")
+    implementation("androidx.room:room-ktx:$room")
+    ksp("androidx.room:room-compiler:$room")
+
+    testImplementation("junit:junit:4.13.2")
+    // echte JSON-Umsetzung für Tests auf dem PC (Android liefert sie erst auf dem Gerät)
+    testImplementation("org.json:json:20240303")
 }

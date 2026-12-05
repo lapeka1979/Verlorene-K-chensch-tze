@@ -192,7 +192,7 @@ private class Funke(
 
 /** Langsam aufsteigende Goldfunken mit leichtem Schein. */
 @Composable
-private fun Funken(modifier: Modifier = Modifier) {
+internal fun Funken(modifier: Modifier = Modifier) {
     val funken = remember {
         val zufall = Random(1979)
         List(40) {

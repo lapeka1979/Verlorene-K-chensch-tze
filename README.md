@@ -25,10 +25,30 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
 
 - Kotlin, Jetpack Compose, Package `de.kuechenschaetze.app`
 - minSdk 30, Ziel Android 15 (SDK 35)
-- Room kommt mit Phase 3 (Rezepte) dazu
+- Room-Datenbank für Rezepte und Zutaten (nur auf dem Gerät), Fotos im privaten App-Speicher
 
-## Stand
+## Was die App kann
 
-- [x] Phase 1: Projekt + automatischer APK-Bau
-- [ ] Phase 2: Magisches Buch (Ledereinband, Goldprägung, aufklappender Deckel und Inhaltsverzeichnis sind da; Intro/Outro folgen)
-- [ ] Phase 3–8: Rezepte, Rechner, Bilder/PDF, Import/Export, Sync, Tests
+- **Intro und Outro:** Kerzenlicht, wachsender Çınarbaum, Abschiedsgruß beim Beenden
+- **Buch:** Ledereinband, aufklappender Deckel, Inhaltsverzeichnis als Hauptmenü
+- **I Rezepte:** anlegen, ansehen, bearbeiten, löschen; Kategorien, Suche, Fotos;
+  Originalschutz (Ändern/Löschen nur mit doppelter Bestätigung oder als Kopie)
+- **II Zutatenrechner:** nach Personen oder nach vorhandener Zutat; Eier-Rundung wählbar;
+  Sortierung; g/kg und ml/l werden passend umgestellt
+- **III Bilder & Druck:** Fotos aus Galerie oder Kamera (nur auf dem Gerät);
+  PDF als Pracht- oder Küchenedition, einzeln oder als ganzes Buch
+- **IV Teilen & Sichern:** `.kuchenschatz`-Dateien (ZIP mit Rezepten und Fotos) sichern,
+  teilen und einlesen; vor dem Einlesen Konfliktprüfung mit eigener Entscheidung
+- **V Abgleich:** auf Knopfdruck mit der FRITZ!Box (FTP auf den FRITZ!Box-Speicher im Heimnetz),
+  Rot/Grün-Ampel, Konflikte wählbar, nie automatisch
+
+## Datenschutz
+
+Keine Werbung, kein Konto, keine Cloud. Die einzige Berechtigung ist „Netzwerk“,
+und die wird nur beim Abgleich mit der eigenen FRITZ!Box benutzt.
+Die FRITZ!Box-Zugangsdaten werden nicht in Android-Sicherungen übernommen.
+
+## Tests
+
+`./gradlew testDebugUnitTest` – läuft auch automatisch bei jedem Build auf GitHub
+(Mengen, Zutatenrechner, Dateiformat, Import-Prüfung, Abgleich).
