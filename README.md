@@ -25,10 +25,11 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
 
 - Kotlin, Jetpack Compose, Package `de.kuechenschaetze.app`
 - minSdk 30, Ziel Android 15 (SDK 35)
-- Room kommt mit Phase 3 (Rezepte) dazu
+- Room-Datenbank für Rezepte und Zutaten (nur auf dem Gerät)
 
 ## Stand
 
 - [x] Phase 1: Projekt + automatischer APK-Bau
 - [ ] Phase 2: Magisches Buch (Ledereinband, Goldprägung, aufklappender Deckel und Inhaltsverzeichnis sind da; Intro/Outro folgen)
-- [ ] Phase 3–8: Rezepte, Rechner, Bilder/PDF, Import/Export, Sync, Tests
+- [x] Phase 3: Rezepte anlegen, ansehen, bearbeiten, löschen, mit Originalschutz
+- [ ] Phase 4–8: Rechner, Bilder/PDF, Import/Export, Sync, Tests
