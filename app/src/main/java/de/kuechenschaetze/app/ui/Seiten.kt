@@ -278,7 +278,8 @@ private fun UeberDiesesBuch() {
         "Kostenlos, für immer.",
         "Keine Werbung, keine Abos, kein Konto.",
         "Alles bleibt auf diesem Gerät. Das Buch braucht kein Internet.",
-        "Abgleich mit anderen Geräten nur, wenn du es willst.",
+        "Nur der Abgleich spricht – auf Knopfdruck – mit deiner FRITZ!Box im Heimnetz. Nie automatisch.",
+        "Sichern und Weitergeben mit .kuchenschatz-Dateien, die dir gehören.",
     ).forEach { satz ->
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
             Text("✦", modifier = Modifier.padding(top = 4.dp, end = 12.dp), style = TextStyle(color = GoldDunkel, fontSize = 13.sp))

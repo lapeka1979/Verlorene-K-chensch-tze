@@ -1,6 +1,7 @@
 package de.kuechenschaetze.app.daten
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -15,6 +16,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "rezepte")
@@ -30,6 +34,9 @@ data class Rezept(
     val istOriginal: Boolean = true,
     val erstellt: Long = System.currentTimeMillis(),
     val geaendert: Long = System.currentTimeMillis(),
+    /** Weltweit eindeutige Kennung: erkennt dasselbe Rezept beim Import und beim Abgleich wieder. */
+    @ColumnInfo(defaultValue = "")
+    val uid: String = UUID.randomUUID().toString(),
 )
 
 @Entity(
@@ -73,6 +80,14 @@ abstract class RezeptDao {
     @Query("SELECT * FROM rezepte WHERE id = :id")
     abstract suspend fun ladeRezept(id: Long): RezeptMitZutaten?
 
+    @Transaction
+    @Query("SELECT * FROM rezepte ORDER BY kategorie COLLATE NOCASE, titel COLLATE NOCASE")
+    abstract suspend fun alleMitZutaten(): List<RezeptMitZutaten>
+
+    @Transaction
+    @Query("SELECT * FROM rezepte WHERE uid = :uid LIMIT 1")
+    abstract suspend fun nachUid(uid: String): RezeptMitZutaten?
+
     @Insert
     abstract suspend fun rezeptEinfuegen(rezept: Rezept): Long
 
@@ -109,7 +124,7 @@ abstract class RezeptDao {
     }
 }
 
-@Database(entities = [Rezept::class, Zutat::class], version = 1, exportSchema = false)
+@Database(entities = [Rezept::class, Zutat::class], version = 2, exportSchema = false)
 abstract class KuechenDatenbank : RoomDatabase() {
     abstract fun rezepte(): RezeptDao
 
@@ -123,7 +138,18 @@ abstract class KuechenDatenbank : RoomDatabase() {
                     context.applicationContext,
                     KuechenDatenbank::class.java,
                     "kuechenschaetze.db",
-                ).build().also { instanz = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instanz = it }
             }
+    }
+}
+
+/** Version 2: jede Rezeptzeile bekommt eine eindeutige Kennung (uid). Vorhandene Rezepte bleiben erhalten. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE rezepte ADD COLUMN uid TEXT NOT NULL DEFAULT ''")
+        db.execSQL("UPDATE rezepte SET uid = lower(hex(randomblob(16))) WHERE uid = ''")
     }
 }

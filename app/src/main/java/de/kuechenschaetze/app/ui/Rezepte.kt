@@ -48,17 +48,26 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import de.kuechenschaetze.app.daten.BildSpeicher
+import de.kuechenschaetze.app.daten.Buchdienste
+import de.kuechenschaetze.app.daten.Edition
 import de.kuechenschaetze.app.daten.KuechenDatenbank
 import de.kuechenschaetze.app.daten.Rezept
 import de.kuechenschaetze.app.daten.RezeptDao
 import de.kuechenschaetze.app.daten.Zutat
 import de.kuechenschaetze.app.daten.mengeLesen
 import de.kuechenschaetze.app.daten.mengeSchreiben
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 
 private const val LISTE = "liste"
 
@@ -71,6 +80,7 @@ private val standardKategorien = listOf(
 fun RezepteKapitel(onZurueck: () -> Unit) {
     val context = LocalContext.current
     val dao = remember(context) { KuechenDatenbank.get(context).rezepte() }
+    val bilder = remember(context) { BildSpeicher(context) }
     val scope = rememberCoroutineScope()
     var ort by rememberSaveable { mutableStateOf(LISTE) }
 
@@ -84,10 +94,20 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
                 onZurueck = { ort = LISTE },
                 onBearbeiten = { ort = "bearbeiten:$id" },
                 onKopie = { ort = "kopie:$id" },
-                onLoeschen = {
+                onRechner = { ort = "rechner:$id" },
+                onLoeschen = { uid ->
                     ort = LISTE
-                    scope.launch { dao.loeschen(id) }
+                    scope.launch {
+                        dao.loeschen(id)
+                        withContext(Dispatchers.IO) { bilder.loeschen(uid) }
+                    }
                 },
+            )
+
+            art == "rechner" && id != null -> RechnerSeite(
+                id = id,
+                zurueckText = "‹  ZUM REZEPT",
+                onZurueck = { ort = "ansicht:$id" },
             )
 
             art == "neu" || (art in listOf("bearbeiten", "kopie") && id != null) -> RezeptEditor(
@@ -212,6 +232,7 @@ private fun RezeptZeile(rezept: Rezept, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- Ansicht
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RezeptAnsicht(
     dao: RezeptDao,
@@ -219,9 +240,15 @@ private fun RezeptAnsicht(
     onZurueck: () -> Unit,
     onBearbeiten: () -> Unit,
     onKopie: () -> Unit,
-    onLoeschen: () -> Unit,
+    onRechner: () -> Unit,
+    onLoeschen: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val daten by remember(id) { dao.beobachteRezept(id) }.collectAsState(initial = null)
+    val bilder = remember(context) { BildSpeicher(context) }
+    val dienste = remember(context) { Buchdienste(context) }
+    val scope = rememberCoroutineScope()
+    val pdfSpeichern = rememberPdfSpeichern()
     var dialog by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onZurueck)
 
@@ -261,6 +288,12 @@ private fun RezeptAnsicht(
         Spacer(Modifier.height(6.dp))
         OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(18.dp))
+
+        val fotos = remember(r.uid, r.geaendert) { bilder.bilder(r.uid) }
+        if (fotos.isNotEmpty()) {
+            FotoLeiste(fotos)
+            Spacer(Modifier.height(22.dp))
+        }
 
         Abschnitt("Zutaten · für ${r.portionen} ${if (r.portionen == 1) "Person" else "Personen"}")
         if (d.zutaten.isEmpty()) {
@@ -302,12 +335,32 @@ private fun RezeptAnsicht(
         Spacer(Modifier.height(32.dp))
         OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PergamentKnopf("UMRECHNEN", onRechner, betont = true)
             PergamentKnopf("BEARBEITEN", { if (r.istOriginal) dialog = "bearbeiten" else onBearbeiten() })
+            PergamentKnopf("ALS PDF", { dialog = "pdf" })
+            PergamentKnopf("TEILEN", {
+                scope.launch { rezeptTeilen(context, dienste, r) }
+            })
             PergamentKnopf("LÖSCHEN", { dialog = "loeschen" })
         }
 
         when (dialog) {
+            "pdf" -> PergamentDialog(
+                titel = "Als PDF speichern",
+                text = "Welche Ausgabe möchtest du?",
+                knoepfe = Edition.entries.map { e ->
+                    DialogKnopf(e.titel.uppercase(), betont = e == Edition.PRACHT) {
+                        dialog = null
+                        pdfSpeichern.speichern(e, "${dateiname(r.titel)} – ${e.titel}.pdf", false) { listOf(d) }
+                    }
+                } + DialogKnopf("ABBRECHEN") { dialog = null },
+                onSchliessen = { dialog = null },
+            )
+
             "bearbeiten" -> PergamentDialog(
                 titel = "Originalrezept",
                 text = "Dieses Rezept ist als Original geschützt. Du kannst eine Kopie anlegen und diese " +
@@ -335,7 +388,7 @@ private fun RezeptAnsicht(
                 text = "„${r.titel}“ wird aus dem Buch entfernt.",
                 knoepfe = listOf(
                     DialogKnopf("LÖSCHEN") {
-                        if (r.istOriginal) dialog = "loeschen2" else { dialog = null; onLoeschen() }
+                        if (r.istOriginal) dialog = "loeschen2" else { dialog = null; onLoeschen(r.uid) }
                     },
                     DialogKnopf("ABBRECHEN", betont = true) { dialog = null },
                 ),
@@ -346,7 +399,7 @@ private fun RezeptAnsicht(
                 titel = "Original wirklich löschen?",
                 text = "Dies ist ein geschütztes Originalrezept. Gelöscht ist gelöscht.",
                 knoepfe = listOf(
-                    DialogKnopf("JA, ENDGÜLTIG LÖSCHEN") { dialog = null; onLoeschen() },
+                    DialogKnopf("JA, ENDGÜLTIG LÖSCHEN") { dialog = null; onLoeschen(r.uid) },
                     DialogKnopf("NEIN", betont = true) { dialog = null },
                 ),
                 onSchliessen = { dialog = null },
@@ -373,7 +426,11 @@ private fun RezeptEditor(
     onAbbrechen: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val bilder = remember(context) { BildSpeicher(context) }
     val alleRezepte by remember(dao) { dao.alleRezepte() }.collectAsState(initial = emptyList())
+    var uid by remember { mutableStateOf(UUID.randomUUID().toString()) }
+    val fotos = remember { mutableStateListOf<File>() }
 
     var geladen by remember { mutableStateOf(false) }
     var vorlage by remember { mutableStateOf<Rezept?>(null) }
@@ -393,7 +450,8 @@ private fun RezeptEditor(
     fun schnappschuss(): String =
         listOf(titel, kategorie, herkunft, portionen, zubereitung, notiz, original.toString())
             .joinToString("\u0001") +
-            zeilen.joinToString("\u0002") { "${it.menge}|${it.einheit}|${it.name}" }
+            zeilen.joinToString("\u0002") { "${it.menge}|${it.einheit}|${it.name}" } +
+            fotos.joinToString("\u0003") { it.path }
 
     LaunchedEffect(Unit) {
         val quelle = quelleId?.let { dao.ladeRezept(it) }
@@ -401,6 +459,8 @@ private fun RezeptEditor(
             val r = quelle.rezept
             val kopie = modus == "kopie"
             vorlage = if (kopie) null else r
+            if (!kopie) uid = r.uid
+            fotos += withContext(Dispatchers.IO) { bilder.bilder(r.uid) }
             titel = if (kopie) "${r.titel} (Variante)" else r.titel
             kategorie = r.kategorie
             herkunft = r.herkunft
@@ -417,8 +477,13 @@ private fun RezeptEditor(
         geladen = true
     }
 
+    fun verwerfen() {
+        bilder.entwurfAufraeumen()
+        onAbbrechen()
+    }
+
     fun abbrechen() {
-        if (geladen && schnappschuss() != anfang) verwerfenFragen = true else onAbbrechen()
+        if (geladen && schnappschuss() != anfang) verwerfenFragen = true else verwerfen()
     }
 
     fun speichern() {
@@ -450,6 +515,7 @@ private fun RezeptEditor(
             istOriginal = original,
             erstellt = vorlage?.erstellt ?: jetzt,
             geaendert = jetzt,
+            uid = uid,
         )
         val zutaten = zeilen
             .filter { it.name.isNotBlank() }
@@ -457,6 +523,11 @@ private fun RezeptEditor(
         speichert = true
         scope.launch {
             val neueId = dao.speichern(rezept, zutaten)
+            val liste = fotos.toList()
+            withContext(Dispatchers.IO) {
+                bilder.uebernehmen(rezept.uid, liste)
+                bilder.entwurfAufraeumen()
+            }
             onFertig(neueId)
         }
     }
@@ -559,6 +630,10 @@ private fun RezeptEditor(
             PergamentKnopf("+  ZUTAT", { zeilen += ZutatZeile() })
             Spacer(Modifier.height(28.dp))
 
+            Abschnitt("Fotos")
+            FotosBearbeiten(fotos)
+            Spacer(Modifier.height(28.dp))
+
             Abschnitt("Zubereitung")
             Text(
                 "Jede neue Zeile wird ein eigener Schritt.",
@@ -619,7 +694,7 @@ private fun RezeptEditor(
                 titel = "Änderungen verwerfen?",
                 text = "Was du eingetragen hast, wird nicht gespeichert.",
                 knoepfe = listOf(
-                    DialogKnopf("VERWERFEN") { verwerfenFragen = false; onAbbrechen() },
+                    DialogKnopf("VERWERFEN") { verwerfenFragen = false; verwerfen() },
                     DialogKnopf("WEITERSCHREIBEN", betont = true) { verwerfenFragen = false },
                 ),
                 onSchliessen = { verwerfenFragen = false },
@@ -643,7 +718,7 @@ internal fun ZurueckKnopf(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Abschnitt(text: String) {
+internal fun Abschnitt(text: String) {
     Text(
         text.uppercase(),
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -652,7 +727,7 @@ private fun Abschnitt(text: String) {
 }
 
 @Composable
-private fun FeldTitel(text: String, modifier: Modifier = Modifier.fillMaxWidth()) {
+internal fun FeldTitel(text: String, modifier: Modifier = Modifier.fillMaxWidth()) {
     Text(
         text.uppercase(),
         modifier = modifier,
@@ -662,7 +737,7 @@ private fun FeldTitel(text: String, modifier: Modifier = Modifier.fillMaxWidth()
 
 /** Eingabefeld wie eine Schreiblinie auf Papier. */
 @Composable
-private fun LinienFeld(
+internal fun LinienFeld(
     wert: String,
     onWert: (String) -> Unit,
     platzhalter: String,
@@ -672,6 +747,7 @@ private fun LinienFeld(
     minZeilen: Int = 1,
     fehler: Boolean = false,
     tastatur: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    verdeckt: Boolean = false,
 ) {
     BasicTextField(
         value = wert,
@@ -682,6 +758,7 @@ private fun LinienFeld(
         minLines = if (einzeilig) 1 else minZeilen,
         keyboardOptions = tastatur,
         cursorBrush = SolidColor(Tinte),
+        visualTransformation = if (verdeckt) PasswordVisualTransformation() else VisualTransformation.None,
         decorationBox = { feld ->
             Box(
                 Modifier

@@ -76,4 +76,6 @@ dependencies {
     ksp("androidx.room:room-compiler:$room")
 
     testImplementation("junit:junit:4.13.2")
+    // echte JSON-Umsetzung für Tests auf dem PC (Android liefert sie erst auf dem Gerät)
+    testImplementation("org.json:json:20240303")
 }

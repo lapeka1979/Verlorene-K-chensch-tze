@@ -1,5 +1,6 @@
 package de.kuechenschaetze.app.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -26,10 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 
 @Composable
 fun KuechenschaetzeApp() {
+    val activity = LocalContext.current as? Activity
+    var phase by rememberSaveable { mutableStateOf("intro") }
     var buchOffen by rememberSaveable { mutableStateOf(false) }
     var kapitel by rememberSaveable { mutableStateOf<Kapitel?>(null) }
     val aufklappen = remember { Animatable(if (buchOffen) 1f else 0f) }
@@ -55,6 +59,20 @@ fun KuechenschaetzeApp() {
     ) {
         BackHandler(enabled = buchOffen) {
             if (kapitel != null) kapitel = null else schliessen()
+        }
+        // Zurück auf dem geschlossenen Buch: Outro, dann App beenden
+        BackHandler(enabled = !buchOffen && phase == "buch") { phase = "outro" }
+
+        if (phase == "intro") {
+            Intro(onFertig = { phase = "buch" })
+            return@MaterialTheme
+        }
+        if (phase == "outro") {
+            Outro(onFertig = {
+                phase = "buch"
+                activity?.finish()
+            })
+            return@MaterialTheme
         }
 
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -85,10 +103,16 @@ fun KuechenschaetzeApp() {
                                 onKapitel = { kapitel = it },
                                 onSchliessen = { schliessen() },
                             )
-                        } else if (aktuell == Kapitel.REZEPTE) {
-                            RezepteKapitel(onZurueck = { kapitel = null })
                         } else {
-                            KapitelSeite(aktuell, onZurueck = { kapitel = null })
+                            val zurueck = { kapitel = null }
+                            when (aktuell) {
+                                Kapitel.REZEPTE -> RezepteKapitel(onZurueck = zurueck)
+                                Kapitel.RECHNER -> RechnerKapitel(onZurueck = zurueck)
+                                Kapitel.BILDER -> DruckKapitel(onZurueck = zurueck)
+                                Kapitel.TEILEN -> TeilenKapitel(onZurueck = zurueck)
+                                Kapitel.ABGLEICH -> AbgleichKapitel(onZurueck = zurueck)
+                                Kapitel.UEBER -> KapitelSeite(aktuell, onZurueck = zurueck)
+                            }
                         }
                     }
                 }
