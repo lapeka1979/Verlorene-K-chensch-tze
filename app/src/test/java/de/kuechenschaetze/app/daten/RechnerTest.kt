@@ -36,7 +36,8 @@ class RechnerTest {
         val e = umrechnen(teig, f, EierModus.GENAU, Sortierung.REZEPT)
         assertEquals(375.0, e[0].menge!!, 1e-9)
         assertEquals(4.5, e[1].menge!!, 1e-9)
-        assertEquals(0.75, e[2].menge!!, 1e-9)
+        assertEquals(750.0, e[2].menge!!, 1e-9) // 0,75 l wird als 750 ml angezeigt
+        assertEquals("ml", e[2].einheit)
         assertEquals(null, e[3].menge)
         assertEquals(3.0, e[4].menge!!, 1e-9)
     }
