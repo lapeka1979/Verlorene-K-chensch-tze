@@ -1,0 +1,774 @@
+package de.kuechenschaetze.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import de.kuechenschaetze.app.daten.KuechenDatenbank
+import de.kuechenschaetze.app.daten.Rezept
+import de.kuechenschaetze.app.daten.RezeptDao
+import de.kuechenschaetze.app.daten.Zutat
+import de.kuechenschaetze.app.daten.mengeLesen
+import de.kuechenschaetze.app.daten.mengeSchreiben
+import kotlinx.coroutines.launch
+
+private const val LISTE = "liste"
+
+private val standardKategorien = listOf(
+    "Suppen", "Hauptgerichte", "Beilagen", "Salate", "Gebäck", "Süßspeisen", "Getränke",
+)
+
+/** Kapitel I: Liste, Ansicht und Bearbeiten der Rezepte. */
+@Composable
+fun RezepteKapitel(onZurueck: () -> Unit) {
+    val context = LocalContext.current
+    val dao = remember(context) { KuechenDatenbank.get(context).rezepte() }
+    val scope = rememberCoroutineScope()
+    var ort by rememberSaveable { mutableStateOf(LISTE) }
+
+    Crossfade(targetState = ort, animationSpec = tween(350), label = "Rezepte") { ziel ->
+        val art = ziel.substringBefore(":")
+        val id = ziel.substringAfter(":", "").toLongOrNull()
+        when {
+            art == "ansicht" && id != null -> RezeptAnsicht(
+                dao = dao,
+                id = id,
+                onZurueck = { ort = LISTE },
+                onBearbeiten = { ort = "bearbeiten:$id" },
+                onKopie = { ort = "kopie:$id" },
+                onLoeschen = {
+                    ort = LISTE
+                    scope.launch { dao.loeschen(id) }
+                },
+            )
+
+            art == "neu" || (art in listOf("bearbeiten", "kopie") && id != null) -> RezeptEditor(
+                dao = dao,
+                modus = art,
+                quelleId = id,
+                onFertig = { neueId -> ort = "ansicht:$neueId" },
+                onAbbrechen = { ort = if (id != null) "ansicht:$id" else LISTE },
+            )
+
+            else -> RezeptListe(
+                dao = dao,
+                onZurueck = onZurueck,
+                onOeffnen = { ort = "ansicht:$it" },
+                onNeu = { ort = "neu" },
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Liste
+
+@Composable
+private fun RezeptListe(
+    dao: RezeptDao,
+    onZurueck: () -> Unit,
+    onOeffnen: (Long) -> Unit,
+    onNeu: () -> Unit,
+) {
+    val rezepte by remember(dao) { dao.alleRezepte() }.collectAsState(initial = null)
+    var suche by rememberSaveable { mutableStateOf("") }
+
+    Buchseite {
+        ZurueckKnopf("‹  INHALT", onZurueck)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Kapitel I",
+            style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 15.sp, letterSpacing = 2.sp),
+        )
+        Text("Rezepte", style = seitenTitel)
+        Spacer(Modifier.height(6.dp))
+        OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
+        Spacer(Modifier.height(18.dp))
+        PergamentKnopf("+  NEUES REZEPT", onNeu, betont = true)
+        Spacer(Modifier.height(20.dp))
+
+        val alle = rezepte
+        when {
+            alle == null -> Unit
+            alle.isEmpty() -> Text(
+                "Noch steht hier kein Rezept.\nLege dein erstes Familienrezept an.",
+                style = fliesstext.copy(fontStyle = FontStyle.Italic, textAlign = TextAlign.Center),
+            )
+
+            else -> {
+                if (alle.size > 4) {
+                    LinienFeld(suche, { suche = it }, "Suchen …", Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                }
+                val begriff = suche.trim()
+                val treffer = alle.filter { r ->
+                    begriff.isEmpty() ||
+                        listOf(r.titel, r.kategorie, r.herkunft).any { it.contains(begriff, ignoreCase = true) }
+                }
+                if (treffer.isEmpty()) {
+                    Text("Nichts gefunden.", style = fliesstext.copy(fontStyle = FontStyle.Italic))
+                }
+                treffer
+                    .groupBy { it.kategorie.trim().ifBlank { "Sonstiges" } }
+                    .toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                    .forEach { (kategorie, liste) ->
+                        Text(
+                            kategorie.uppercase(),
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 2.dp),
+                            style = TextStyle(
+                                color = Siegelrot,
+                                fontFamily = KapitelSchrift,
+                                fontSize = 14.sp,
+                                letterSpacing = 2.sp,
+                            ),
+                        )
+                        liste.forEach { r ->
+                            RezeptZeile(r, onClick = { onOeffnen(r.id) })
+                            HorizontalDivider(color = Tinte.copy(alpha = 0.12f))
+                        }
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RezeptZeile(rezept: Rezept, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(rezept.titel, style = fliesstext.copy(fontSize = 20.sp))
+            val zusatz = listOfNotNull(
+                rezept.herkunft.ifBlank { null },
+                if (rezept.istOriginal) "Original" else null,
+            ).joinToString(" · ")
+            if (zusatz.isNotEmpty()) {
+                Text(
+                    zusatz,
+                    style = TextStyle(
+                        color = TinteHell,
+                        fontFamily = BuchSchrift,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = 15.sp,
+                    ),
+                )
+            }
+        }
+        Text("›", style = TextStyle(color = TinteHell, fontFamily = BuchSchrift, fontSize = 28.sp))
+    }
+}
+
+// ---------------------------------------------------------------- Ansicht
+
+@Composable
+private fun RezeptAnsicht(
+    dao: RezeptDao,
+    id: Long,
+    onZurueck: () -> Unit,
+    onBearbeiten: () -> Unit,
+    onKopie: () -> Unit,
+    onLoeschen: () -> Unit,
+) {
+    val daten by remember(id) { dao.beobachteRezept(id) }.collectAsState(initial = null)
+    var dialog by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = onZurueck)
+
+    Buchseite {
+        ZurueckKnopf("‹  ALLE REZEPTE", onZurueck)
+        val d = daten ?: return@Buchseite
+        val r = d.rezept
+
+        Spacer(Modifier.height(8.dp))
+        if (r.kategorie.isNotBlank()) {
+            Text(
+                r.kategorie.uppercase(),
+                style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 14.sp, letterSpacing = 2.sp),
+            )
+        }
+        Text(r.titel, style = seitenTitel.copy(fontSize = 28.sp, lineHeight = 36.sp))
+        if (r.herkunft.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                r.herkunft,
+                style = TextStyle(
+                    color = TinteHell,
+                    fontFamily = BuchSchrift,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 17.sp,
+                    textAlign = TextAlign.Center,
+                ),
+            )
+        }
+        if (r.istOriginal) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "✦  ORIGINALREZEPT  ✦",
+                style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 12.sp, letterSpacing = 2.sp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
+        Spacer(Modifier.height(18.dp))
+
+        Abschnitt("Zutaten · für ${r.portionen} ${if (r.portionen == 1) "Person" else "Personen"}")
+        if (d.zutaten.isEmpty()) {
+            Text("Keine Zutaten eingetragen.", style = fliesstext.copy(fontStyle = FontStyle.Italic))
+        }
+        d.zutaten.sortedBy { it.position }.forEach { z ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(
+                    listOfNotNull(z.menge?.let { mengeSchreiben(it) }, z.einheit.ifBlank { null }).joinToString(" "),
+                    modifier = Modifier.width(96.dp).padding(end = 14.dp),
+                    style = fliesstext.copy(color = Siegelrot, textAlign = TextAlign.End),
+                )
+                Text(z.name, modifier = Modifier.weight(1f), style = fliesstext)
+            }
+        }
+
+        val schritte = r.zubereitung.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (schritte.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Abschnitt("Zubereitung")
+            schritte.forEachIndexed { i, schritt ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Text(
+                        "${i + 1}.",
+                        modifier = Modifier.width(34.dp),
+                        style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
+                    )
+                    Text(schritt, modifier = Modifier.weight(1f), style = fliesstext)
+                }
+            }
+        }
+
+        if (r.notiz.isNotBlank()) {
+            Spacer(Modifier.height(24.dp))
+            Abschnitt("Notiz")
+            Text(r.notiz, modifier = Modifier.fillMaxWidth(), style = fliesstext.copy(fontStyle = FontStyle.Italic))
+        }
+
+        Spacer(Modifier.height(32.dp))
+        OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PergamentKnopf("BEARBEITEN", { if (r.istOriginal) dialog = "bearbeiten" else onBearbeiten() })
+            PergamentKnopf("LÖSCHEN", { dialog = "loeschen" })
+        }
+
+        when (dialog) {
+            "bearbeiten" -> PergamentDialog(
+                titel = "Originalrezept",
+                text = "Dieses Rezept ist als Original geschützt. Du kannst eine Kopie anlegen und diese " +
+                    "verändern, oder das Original selbst ändern.",
+                knoepfe = listOf(
+                    DialogKnopf("KOPIE ANLEGEN", betont = true) { dialog = null; onKopie() },
+                    DialogKnopf("ORIGINAL ÄNDERN") { dialog = "bearbeiten2" },
+                    DialogKnopf("ABBRECHEN") { dialog = null },
+                ),
+                onSchliessen = { dialog = null },
+            )
+
+            "bearbeiten2" -> PergamentDialog(
+                titel = "Wirklich das Original ändern?",
+                text = "Die bisherige Fassung wird überschrieben und lässt sich nicht wiederherstellen.",
+                knoepfe = listOf(
+                    DialogKnopf("JA, ORIGINAL ÄNDERN") { dialog = null; onBearbeiten() },
+                    DialogKnopf("NEIN", betont = true) { dialog = null },
+                ),
+                onSchliessen = { dialog = null },
+            )
+
+            "loeschen" -> PergamentDialog(
+                titel = "Rezept löschen?",
+                text = "„${r.titel}“ wird aus dem Buch entfernt.",
+                knoepfe = listOf(
+                    DialogKnopf("LÖSCHEN") {
+                        if (r.istOriginal) dialog = "loeschen2" else { dialog = null; onLoeschen() }
+                    },
+                    DialogKnopf("ABBRECHEN", betont = true) { dialog = null },
+                ),
+                onSchliessen = { dialog = null },
+            )
+
+            "loeschen2" -> PergamentDialog(
+                titel = "Original wirklich löschen?",
+                text = "Dies ist ein geschütztes Originalrezept. Gelöscht ist gelöscht.",
+                knoepfe = listOf(
+                    DialogKnopf("JA, ENDGÜLTIG LÖSCHEN") { dialog = null; onLoeschen() },
+                    DialogKnopf("NEIN", betont = true) { dialog = null },
+                ),
+                onSchliessen = { dialog = null },
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Bearbeiten
+
+private class ZutatZeile(menge: String = "", einheit: String = "", name: String = "") {
+    var menge by mutableStateOf(menge)
+    var einheit by mutableStateOf(einheit)
+    var name by mutableStateOf(name)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RezeptEditor(
+    dao: RezeptDao,
+    modus: String,
+    quelleId: Long?,
+    onFertig: (Long) -> Unit,
+    onAbbrechen: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val alleRezepte by remember(dao) { dao.alleRezepte() }.collectAsState(initial = emptyList())
+
+    var geladen by remember { mutableStateOf(false) }
+    var vorlage by remember { mutableStateOf<Rezept?>(null) }
+    var titel by remember { mutableStateOf("") }
+    var kategorie by remember { mutableStateOf("") }
+    var herkunft by remember { mutableStateOf("") }
+    var portionen by remember { mutableStateOf("4") }
+    var zubereitung by remember { mutableStateOf("") }
+    var notiz by remember { mutableStateOf("") }
+    var original by remember { mutableStateOf(true) }
+    val zeilen = remember { mutableStateListOf<ZutatZeile>() }
+    var anfang by remember { mutableStateOf("") }
+    var fehler by remember { mutableStateOf<String?>(null) }
+    var verwerfenFragen by remember { mutableStateOf(false) }
+    var speichert by remember { mutableStateOf(false) }
+
+    fun schnappschuss(): String =
+        listOf(titel, kategorie, herkunft, portionen, zubereitung, notiz, original.toString())
+            .joinToString("\u0001") +
+            zeilen.joinToString("\u0002") { "${it.menge}|${it.einheit}|${it.name}" }
+
+    LaunchedEffect(Unit) {
+        val quelle = quelleId?.let { dao.ladeRezept(it) }
+        if (quelle != null) {
+            val r = quelle.rezept
+            val kopie = modus == "kopie"
+            vorlage = if (kopie) null else r
+            titel = if (kopie) "${r.titel} (Variante)" else r.titel
+            kategorie = r.kategorie
+            herkunft = r.herkunft
+            portionen = r.portionen.toString()
+            zubereitung = r.zubereitung
+            notiz = r.notiz
+            original = if (kopie) false else r.istOriginal
+            quelle.zutaten.sortedBy { it.position }.forEach { z ->
+                zeilen += ZutatZeile(z.menge?.let { mengeSchreiben(it) } ?: "", z.einheit, z.name)
+            }
+        }
+        if (zeilen.isEmpty()) repeat(3) { zeilen += ZutatZeile() }
+        anfang = if (modus == "kopie") "" else schnappschuss()
+        geladen = true
+    }
+
+    fun abbrechen() {
+        if (geladen && schnappschuss() != anfang) verwerfenFragen = true else onAbbrechen()
+    }
+
+    fun speichern() {
+        if (speichert) return
+        if (titel.isBlank()) {
+            fehler = "Bitte gib dem Rezept einen Namen."
+            return
+        }
+        val falscheMenge = zeilen.firstOrNull { it.menge.isNotBlank() && mengeLesen(it.menge) == null }
+        if (falscheMenge != null) {
+            fehler = "Die Menge „${falscheMenge.menge.trim()}“ verstehe ich nicht. " +
+                "Möglich sind zum Beispiel 2, 1,5, 1/2 oder ½."
+            return
+        }
+        if (zeilen.any { it.name.isBlank() && (it.menge.isNotBlank() || it.einheit.isNotBlank()) }) {
+            fehler = "Bei einer Zutat fehlt der Name."
+            return
+        }
+        fehler = null
+        val jetzt = System.currentTimeMillis()
+        val rezept = Rezept(
+            id = vorlage?.id ?: 0,
+            titel = titel.trim(),
+            kategorie = kategorie.trim(),
+            herkunft = herkunft.trim(),
+            portionen = portionen.toIntOrNull()?.coerceIn(1, 99) ?: 4,
+            zubereitung = zubereitung.trim(),
+            notiz = notiz.trim(),
+            istOriginal = original,
+            erstellt = vorlage?.erstellt ?: jetzt,
+            geaendert = jetzt,
+        )
+        val zutaten = zeilen
+            .filter { it.name.isNotBlank() }
+            .map { Zutat(menge = mengeLesen(it.menge), einheit = it.einheit.trim(), name = it.name.trim()) }
+        speichert = true
+        scope.launch {
+            val neueId = dao.speichern(rezept, zutaten)
+            onFertig(neueId)
+        }
+    }
+
+    BackHandler(onBack = { abbrechen() })
+
+    Buchseite {
+        ZurueckKnopf("‹  ABBRECHEN", { abbrechen() })
+        Spacer(Modifier.height(8.dp))
+        Text(
+            when (modus) {
+                "neu" -> "Neues Rezept"
+                "kopie" -> "Neue Variante"
+                else -> "Rezept bearbeiten"
+            },
+            style = seitenTitel.copy(fontSize = 26.sp),
+        )
+        Spacer(Modifier.height(6.dp))
+        OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
+        Spacer(Modifier.height(18.dp))
+
+        if (geladen) {
+            FeldTitel("Name des Rezepts")
+            LinienFeld(
+                titel, { titel = it }, "z. B. Omas Linsensuppe", Modifier.fillMaxWidth(),
+                fehler = fehler != null && titel.isBlank(),
+            )
+            Spacer(Modifier.height(20.dp))
+
+            FeldTitel("Kategorie")
+            LinienFeld(kategorie, { kategorie = it }, "z. B. Suppen", Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            val vorschlaege = (alleRezepte.map { it.kategorie.trim() } + standardKategorien)
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                vorschlaege.forEach { k ->
+                    val form = RoundedCornerShape(50)
+                    val gewaehlt = k.equals(kategorie.trim(), ignoreCase = true)
+                    Text(
+                        k,
+                        modifier = Modifier
+                            .clip(form)
+                            .background(if (gewaehlt) Siegelrot.copy(alpha = 0.15f) else Color.Transparent)
+                            .border(1.dp, TinteHell.copy(alpha = 0.4f), form)
+                            .clickable { kategorie = k }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        style = TextStyle(color = Tinte, fontFamily = BuchSchrift, fontSize = 15.sp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+
+            FeldTitel("Herkunft")
+            LinienFeld(herkunft, { herkunft = it }, "z. B. Oma Ayşe, Izmir 1975", Modifier.fillMaxWidth())
+            Spacer(Modifier.height(20.dp))
+
+            FeldTitel("Für wie viele Personen")
+            LinienFeld(
+                portionen, { portionen = it.filter(Char::isDigit).take(2) }, "4", Modifier.width(80.dp),
+                tastatur = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            Spacer(Modifier.height(28.dp))
+
+            Abschnitt("Zutaten")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FeldTitel("Menge", Modifier.width(56.dp))
+                FeldTitel("Einheit", Modifier.width(64.dp))
+                FeldTitel("Zutat", Modifier.weight(1f))
+            }
+            zeilen.forEach { z ->
+                key(z) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        val klein = fliesstext.copy(fontSize = 17.sp)
+                        LinienFeld(
+                            z.menge, { z.menge = it }, "250", Modifier.width(56.dp), stil = klein,
+                            fehler = z.menge.isNotBlank() && mengeLesen(z.menge) == null,
+                        )
+                        LinienFeld(z.einheit, { z.einheit = it }, "g", Modifier.width(64.dp), stil = klein)
+                        LinienFeld(z.name, { z.name = it }, "Zutat", Modifier.weight(1f), stil = klein)
+                        Text(
+                            "✕",
+                            modifier = Modifier
+                                .clickable { zeilen.remove(z) }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            style = TextStyle(color = TinteHell, fontSize = 16.sp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            PergamentKnopf("+  ZUTAT", { zeilen += ZutatZeile() })
+            Spacer(Modifier.height(28.dp))
+
+            Abschnitt("Zubereitung")
+            Text(
+                "Jede neue Zeile wird ein eigener Schritt.",
+                modifier = Modifier.fillMaxWidth(),
+                style = TextStyle(color = TinteHell, fontFamily = BuchSchrift, fontStyle = FontStyle.Italic, fontSize = 15.sp),
+            )
+            LinienFeld(
+                zubereitung, { zubereitung = it }, "Zwiebeln fein hacken …", Modifier.fillMaxWidth(),
+                einzeilig = false, minZeilen = 5,
+            )
+            Spacer(Modifier.height(28.dp))
+
+            Abschnitt("Notiz")
+            LinienFeld(
+                notiz, { notiz = it }, "Tipps, Erinnerungen, Geschichten …", Modifier.fillMaxWidth(),
+                einzeilig = false, minZeilen = 3,
+            )
+            Spacer(Modifier.height(24.dp))
+
+            Row(
+                Modifier.fillMaxWidth().clickable { original = !original },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = original,
+                    onCheckedChange = { original = it },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = Siegelrot,
+                        uncheckedColor = TinteHell,
+                        checkmarkColor = PergamentHell,
+                    ),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text("Als Originalrezept schützen", style = fliesstext)
+                    Text(
+                        "Ändern und Löschen nur nach doppelter Bestätigung.",
+                        style = TextStyle(color = TinteHell, fontFamily = BuchSchrift, fontStyle = FontStyle.Italic, fontSize = 15.sp),
+                    )
+                }
+            }
+
+            fehler?.let {
+                Spacer(Modifier.height(16.dp))
+                Text(it, style = fliesstext.copy(color = Siegelrot, textAlign = TextAlign.Center))
+            }
+            Spacer(Modifier.height(24.dp))
+            PergamentKnopf(
+                if (speichert) "WIRD EINGETRAGEN …" else "INS BUCH SCHREIBEN",
+                { speichern() },
+                Modifier.fillMaxWidth(),
+                betont = true,
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+
+        if (verwerfenFragen) {
+            PergamentDialog(
+                titel = "Änderungen verwerfen?",
+                text = "Was du eingetragen hast, wird nicht gespeichert.",
+                knoepfe = listOf(
+                    DialogKnopf("VERWERFEN") { verwerfenFragen = false; onAbbrechen() },
+                    DialogKnopf("WEITERSCHREIBEN", betont = true) { verwerfenFragen = false },
+                ),
+                onSchliessen = { verwerfenFragen = false },
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Bausteine
+
+@Composable
+internal fun ZurueckKnopf(text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        TextButton(onClick = onClick) {
+            Text(
+                text,
+                style = TextStyle(color = Tinte, fontFamily = KapitelSchrift, fontSize = 13.sp, letterSpacing = 2.sp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Abschnitt(text: String) {
+    Text(
+        text.uppercase(),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        style = TextStyle(color = TinteHell, fontFamily = KapitelSchrift, fontSize = 14.sp, letterSpacing = 2.sp),
+    )
+}
+
+@Composable
+private fun FeldTitel(text: String, modifier: Modifier = Modifier.fillMaxWidth()) {
+    Text(
+        text.uppercase(),
+        modifier = modifier,
+        style = TextStyle(color = TinteHell, fontFamily = KapitelSchrift, fontSize = 11.sp, letterSpacing = 1.5.sp),
+    )
+}
+
+/** Eingabefeld wie eine Schreiblinie auf Papier. */
+@Composable
+private fun LinienFeld(
+    wert: String,
+    onWert: (String) -> Unit,
+    platzhalter: String,
+    modifier: Modifier = Modifier,
+    stil: TextStyle = fliesstext,
+    einzeilig: Boolean = true,
+    minZeilen: Int = 1,
+    fehler: Boolean = false,
+    tastatur: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+) {
+    BasicTextField(
+        value = wert,
+        onValueChange = onWert,
+        modifier = modifier,
+        textStyle = stil.copy(color = Tinte),
+        singleLine = einzeilig,
+        minLines = if (einzeilig) 1 else minZeilen,
+        keyboardOptions = tastatur,
+        cursorBrush = SolidColor(Tinte),
+        decorationBox = { feld ->
+            Box(
+                Modifier
+                    .drawBehind {
+                        drawLine(
+                            color = if (fehler) Siegelrot else TinteHell.copy(alpha = 0.5f),
+                            start = Offset(0f, size.height),
+                            end = Offset(size.width, size.height),
+                            strokeWidth = (if (fehler) 2 else 1).dp.toPx(),
+                        )
+                    }
+                    .padding(vertical = 8.dp),
+            ) {
+                if (wert.isEmpty()) {
+                    Text(
+                        platzhalter,
+                        maxLines = if (einzeilig) 1 else Int.MAX_VALUE,
+                        style = stil.copy(color = TinteHell.copy(alpha = 0.45f), fontStyle = FontStyle.Italic),
+                    )
+                }
+                feld()
+            }
+        },
+    )
+}
+
+@Composable
+internal fun PergamentKnopf(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    betont: Boolean = false,
+) {
+    val form = RoundedCornerShape(3.dp)
+    Box(
+        modifier = modifier
+            .clip(form)
+            .background(if (betont) Siegelrot else Color.Transparent)
+            .border(1.dp, if (betont) Siegelrot else Tinte.copy(alpha = 0.7f), form)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = TextStyle(
+                color = if (betont) PergamentHell else Tinte,
+                fontFamily = KapitelSchrift,
+                fontSize = 13.sp,
+                letterSpacing = 1.5.sp,
+                textAlign = TextAlign.Center,
+            ),
+        )
+    }
+}
+
+internal class DialogKnopf(val text: String, val betont: Boolean = false, val aktion: () -> Unit)
+
+@Composable
+internal fun PergamentDialog(
+    titel: String,
+    text: String,
+    knoepfe: List<DialogKnopf>,
+    onSchliessen: () -> Unit,
+) {
+    Dialog(onDismissRequest = onSchliessen) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pergamentTextur()
+                .border(1.dp, GoldDunkel)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                titel,
+                style = TextStyle(color = Tinte, fontFamily = KapitelSchrift, fontSize = 20.sp, textAlign = TextAlign.Center),
+            )
+            Spacer(Modifier.height(4.dp))
+            OrnamentTrenner(Modifier.padding(horizontal = 8.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(text, style = fliesstext.copy(textAlign = TextAlign.Center))
+            Spacer(Modifier.height(20.dp))
+            knoepfe.forEach { k ->
+                PergamentKnopf(k.text, k.aktion, Modifier.fillMaxWidth(), betont = k.betont)
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+}

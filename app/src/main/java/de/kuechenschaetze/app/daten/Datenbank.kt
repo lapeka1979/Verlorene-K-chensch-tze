@@ -1,0 +1,129 @@
+package de.kuechenschaetze.app.daten
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "rezepte")
+data class Rezept(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val titel: String,
+    val kategorie: String = "",
+    val herkunft: String = "",
+    val portionen: Int = 4,
+    val zubereitung: String = "",
+    val notiz: String = "",
+    /** Geschützte Originale lassen sich nur nach doppelter Bestätigung ändern oder löschen. */
+    val istOriginal: Boolean = true,
+    val erstellt: Long = System.currentTimeMillis(),
+    val geaendert: Long = System.currentTimeMillis(),
+)
+
+@Entity(
+    tableName = "zutaten",
+    foreignKeys = [
+        ForeignKey(
+            entity = Rezept::class,
+            parentColumns = ["id"],
+            childColumns = ["rezeptId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("rezeptId")],
+)
+data class Zutat(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val rezeptId: Long = 0,
+    val position: Int = 0,
+    /** Als Zahl gespeichert, damit der Zutatenrechner später umrechnen kann. */
+    val menge: Double? = null,
+    val einheit: String = "",
+    val name: String,
+)
+
+data class RezeptMitZutaten(
+    @Embedded val rezept: Rezept,
+    @Relation(parentColumn = "id", entityColumn = "rezeptId")
+    val zutaten: List<Zutat>,
+)
+
+@Dao
+abstract class RezeptDao {
+    @Query("SELECT * FROM rezepte ORDER BY kategorie COLLATE NOCASE, titel COLLATE NOCASE")
+    abstract fun alleRezepte(): Flow<List<Rezept>>
+
+    @Transaction
+    @Query("SELECT * FROM rezepte WHERE id = :id")
+    abstract fun beobachteRezept(id: Long): Flow<RezeptMitZutaten?>
+
+    @Transaction
+    @Query("SELECT * FROM rezepte WHERE id = :id")
+    abstract suspend fun ladeRezept(id: Long): RezeptMitZutaten?
+
+    @Insert
+    abstract suspend fun rezeptEinfuegen(rezept: Rezept): Long
+
+    @Update
+    abstract suspend fun rezeptAktualisieren(rezept: Rezept)
+
+    @Insert
+    abstract suspend fun zutatenEinfuegen(zutaten: List<Zutat>)
+
+    @Query("DELETE FROM zutaten WHERE rezeptId = :rezeptId")
+    abstract suspend fun zutatenLoeschen(rezeptId: Long)
+
+    @Query("DELETE FROM rezepte WHERE id = :id")
+    abstract suspend fun rezeptLoeschen(id: Long)
+
+    /** Speichert Rezept und Zutaten in einem Rutsch. Gibt die ID des Rezepts zurück. */
+    @Transaction
+    open suspend fun speichern(rezept: Rezept, zutaten: List<Zutat>): Long {
+        val id = if (rezept.id == 0L) {
+            rezeptEinfuegen(rezept)
+        } else {
+            rezeptAktualisieren(rezept)
+            rezept.id
+        }
+        zutatenLoeschen(id)
+        zutatenEinfuegen(zutaten.mapIndexed { i, z -> z.copy(id = 0, rezeptId = id, position = i) })
+        return id
+    }
+
+    @Transaction
+    open suspend fun loeschen(id: Long) {
+        zutatenLoeschen(id)
+        rezeptLoeschen(id)
+    }
+}
+
+@Database(entities = [Rezept::class, Zutat::class], version = 1, exportSchema = false)
+abstract class KuechenDatenbank : RoomDatabase() {
+    abstract fun rezepte(): RezeptDao
+
+    companion object {
+        @Volatile
+        private var instanz: KuechenDatenbank? = null
+
+        fun get(context: Context): KuechenDatenbank =
+            instanz ?: synchronized(this) {
+                instanz ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    KuechenDatenbank::class.java,
+                    "kuechenschaetze.db",
+                ).build().also { instanz = it }
+            }
+    }
+}

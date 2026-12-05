@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -95,7 +97,7 @@ fun Buchseite(
         modifier = modifier
             .fillMaxSize()
             .background(LederDunkel)
-            .systemBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(start = 6.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
     ) {
         Column(
@@ -131,14 +133,14 @@ fun Buchseite(
     }
 }
 
-private val seitenTitel = TextStyle(
+internal val seitenTitel = TextStyle(
     color = Tinte,
     fontFamily = TitelSchrift,
     fontSize = 32.sp,
     textAlign = TextAlign.Center,
 )
 
-private val fliesstext = TextStyle(
+internal val fliesstext = TextStyle(
     color = Tinte,
     fontFamily = BuchSchrift,
     fontSize = 19.sp,

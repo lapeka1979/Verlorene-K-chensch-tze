@@ -85,6 +85,8 @@ fun KuechenschaetzeApp() {
                                 onKapitel = { kapitel = it },
                                 onSchliessen = { schliessen() },
                             )
+                        } else if (aktuell == Kapitel.REZEPTE) {
+                            RezepteKapitel(onZurueck = { kapitel = null })
                         } else {
                             KapitelSeite(aktuell, onZurueck = { kapitel = null })
                         }
