@@ -59,6 +59,9 @@ data class Zutat(
     val menge: Double? = null,
     val einheit: String = "",
     val name: String,
+    /** Zwischenüberschrift wie „Für den Boden“ statt einer Zutat (dann steht der Text in [name]). */
+    @ColumnInfo(defaultValue = "0")
+    val istUeberschrift: Boolean = false,
 )
 
 data class RezeptMitZutaten(
@@ -124,7 +127,7 @@ abstract class RezeptDao {
     }
 }
 
-@Database(entities = [Rezept::class, Zutat::class], version = 2, exportSchema = false)
+@Database(entities = [Rezept::class, Zutat::class], version = 3, exportSchema = false)
 abstract class KuechenDatenbank : RoomDatabase() {
     abstract fun rezepte(): RezeptDao
 
@@ -139,7 +142,7 @@ abstract class KuechenDatenbank : RoomDatabase() {
                     KuechenDatenbank::class.java,
                     "kuechenschaetze.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instanz = it }
             }
@@ -151,5 +154,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE rezepte ADD COLUMN uid TEXT NOT NULL DEFAULT ''")
         db.execSQL("UPDATE rezepte SET uid = lower(hex(randomblob(16))) WHERE uid = ''")
+    }
+}
+
+/** Version 3: Zutatenzeilen können Zwischenüberschriften sein. Vorhandene Zeilen bleiben normale Zutaten. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE zutaten ADD COLUMN istUeberschrift INTEGER NOT NULL DEFAULT 0")
     }
 }

@@ -34,7 +34,7 @@ private val stueckEinheiten = setOf("", "stück", "stk", "stk.", "st", "st.", "a
 
 /** Ist die Zutat ein Ei (oder Eigelb/Eiweiß) und wird in Stück gezählt? */
 fun istEi(zutat: Zutat): Boolean =
-    eiWoerter.containsMatchIn(zutat.name.trim()) && zutat.einheit.trim().lowercase() in stueckEinheiten
+    !zutat.istUeberschrift && eiWoerter.containsMatchIn(zutat.name.trim()) && zutat.einheit.trim().lowercase() in stueckEinheiten
 
 /** Faktor, um ein Rezept von [vorher] auf [nachher] Personen umzurechnen. */
 fun faktorPersonen(vorher: Int, nachher: Int): Double =
@@ -51,7 +51,7 @@ fun umrechnen(
     sortierung: Sortierung,
 ): List<Umgerechnet> {
     val liste = zutaten.sortedBy { it.position }.map { z ->
-        val roh = z.menge?.let { it * faktor }
+        val roh = if (z.istUeberschrift) null else z.menge?.let { it * faktor }
         when {
             roh == null -> Umgerechnet(z, null, z.einheit)
             istEi(z) && eier != EierModus.GENAU -> {
@@ -68,13 +68,29 @@ fun umrechnen(
             }
         }
     }
-    return when (sortierung) {
-        Sortierung.REZEPT -> liste
-        Sortierung.ALPHABETISCH -> liste.sortedBy { it.zutat.name.lowercase() }
-        Sortierung.MENGE -> liste.sortedWith(
-            compareBy<Umgerechnet> { it.menge == null }.thenByDescending { grundmenge(it.menge, it.einheit) },
-        )
+    if (sortierung == Sortierung.REZEPT) return liste
+    // Sortiert wird innerhalb jedes Abschnitts; Zwischenüberschriften bleiben an ihrem Platz.
+    val ergebnis = ArrayList<Umgerechnet>(liste.size)
+    var abschnitt = ArrayList<Umgerechnet>()
+    fun abschnittFertig() {
+        ergebnis += when (sortierung) {
+            Sortierung.ALPHABETISCH -> abschnitt.sortedBy { it.zutat.name.lowercase() }
+            else -> abschnitt.sortedWith(
+                compareBy<Umgerechnet> { it.menge == null }.thenByDescending { grundmenge(it.menge, it.einheit) },
+            )
+        }
+        abschnitt = ArrayList()
     }
+    liste.forEach { u ->
+        if (u.zutat.istUeberschrift) {
+            abschnittFertig()
+            ergebnis += u
+        } else {
+            abschnitt += u
+        }
+    }
+    abschnittFertig()
+    return ergebnis
 }
 
 /** 1500 g → 1,5 kg, 0,25 l → 250 ml usw. Andere Einheiten bleiben unverändert. */

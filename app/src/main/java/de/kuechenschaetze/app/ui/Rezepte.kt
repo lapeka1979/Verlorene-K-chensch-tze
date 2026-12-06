@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -299,7 +301,11 @@ private fun RezeptAnsicht(
         if (d.zutaten.isEmpty()) {
             Text("Keine Zutaten eingetragen.", style = fliesstext.copy(fontStyle = FontStyle.Italic))
         }
-        d.zutaten.sortedBy { it.position }.forEach { z ->
+        d.zutaten.sortedBy { it.position }.forEachIndexed { i, z ->
+            if (z.istUeberschrift) {
+                ZwischenUeberschrift(z.name, oben = i > 0)
+                return@forEachIndexed
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                 Text(
                     listOfNotNull(z.menge?.let { mengeSchreiben(it) }, z.einheit.ifBlank { null }).joinToString(" "),
@@ -410,7 +416,12 @@ private fun RezeptAnsicht(
 
 // ---------------------------------------------------------------- Bearbeiten
 
-private class ZutatZeile(menge: String = "", einheit: String = "", name: String = "") {
+private class ZutatZeile(
+    menge: String = "",
+    einheit: String = "",
+    name: String = "",
+    val ueberschrift: Boolean = false,
+) {
     var menge by mutableStateOf(menge)
     var einheit by mutableStateOf(einheit)
     var name by mutableStateOf(name)
@@ -446,11 +457,12 @@ private fun RezeptEditor(
     var fehler by remember { mutableStateOf<String?>(null) }
     var verwerfenFragen by remember { mutableStateOf(false) }
     var speichert by remember { mutableStateOf(false) }
+    var sortieren by remember { mutableStateOf(false) }
 
     fun schnappschuss(): String =
         listOf(titel, kategorie, herkunft, portionen, zubereitung, notiz, original.toString())
             .joinToString("\u0001") +
-            zeilen.joinToString("\u0002") { "${it.menge}|${it.einheit}|${it.name}" } +
+            zeilen.joinToString("\u0002") { "${it.ueberschrift}|${it.menge}|${it.einheit}|${it.name}" } +
             fotos.joinToString("\u0003") { it.path }
 
     LaunchedEffect(Unit) {
@@ -469,7 +481,7 @@ private fun RezeptEditor(
             notiz = r.notiz
             original = if (kopie) false else r.istOriginal
             quelle.zutaten.sortedBy { it.position }.forEach { z ->
-                zeilen += ZutatZeile(z.menge?.let { mengeSchreiben(it) } ?: "", z.einheit, z.name)
+                zeilen += ZutatZeile(z.menge?.let { mengeSchreiben(it) } ?: "", z.einheit, z.name, z.istUeberschrift)
             }
         }
         if (zeilen.isEmpty()) repeat(3) { zeilen += ZutatZeile() }
@@ -492,13 +504,13 @@ private fun RezeptEditor(
             fehler = "Bitte gib dem Rezept einen Namen."
             return
         }
-        val falscheMenge = zeilen.firstOrNull { it.menge.isNotBlank() && mengeLesen(it.menge) == null }
+        val falscheMenge = zeilen.firstOrNull { !it.ueberschrift && it.menge.isNotBlank() && mengeLesen(it.menge) == null }
         if (falscheMenge != null) {
             fehler = "Die Menge „${falscheMenge.menge.trim()}“ verstehe ich nicht. " +
                 "Möglich sind zum Beispiel 2, 1,5, 1/2 oder ½."
             return
         }
-        if (zeilen.any { it.name.isBlank() && (it.menge.isNotBlank() || it.einheit.isNotBlank()) }) {
+        if (zeilen.any { !it.ueberschrift && it.name.isBlank() && (it.menge.isNotBlank() || it.einheit.isNotBlank()) }) {
             fehler = "Bei einer Zutat fehlt der Name."
             return
         }
@@ -519,7 +531,13 @@ private fun RezeptEditor(
         )
         val zutaten = zeilen
             .filter { it.name.isNotBlank() }
-            .map { Zutat(menge = mengeLesen(it.menge), einheit = it.einheit.trim(), name = it.name.trim()) }
+            .map {
+                if (it.ueberschrift) {
+                    Zutat(name = it.name.trim(), istUeberschrift = true)
+                } else {
+                    Zutat(menge = mengeLesen(it.menge), einheit = it.einheit.trim(), name = it.name.trim())
+                }
+            }
         speichert = true
         scope.launch {
             val neueId = dao.speichern(rezept, zutaten)
@@ -597,6 +615,9 @@ private fun RezeptEditor(
             Spacer(Modifier.height(28.dp))
 
             Abschnitt("Zutaten")
+            if (sortieren) {
+                ZutatenSortieren(zeilen)
+            } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FeldTitel("Menge", Modifier.width(56.dp))
                 FeldTitel("Einheit", Modifier.width(64.dp))
@@ -604,6 +625,25 @@ private fun RezeptEditor(
             }
             zeilen.forEach { z ->
                 key(z) {
+                  if (z.ueberschrift) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        LinienFeld(
+                            z.name, { z.name = it }, "Zwischenüberschrift, z. B. Für den Boden", Modifier.weight(1f),
+                            stil = fliesstext.copy(fontStyle = FontStyle.Italic, color = Siegelrot),
+                        )
+                        Text(
+                            "✕",
+                            modifier = Modifier
+                                .clickable { zeilen.remove(z) }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            style = TextStyle(color = TinteHell, fontSize = 16.sp),
+                        )
+                    }
+                  } else {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -624,10 +664,23 @@ private fun RezeptEditor(
                             style = TextStyle(color = TinteHell, fontSize = 16.sp),
                         )
                     }
+                  }
                 }
             }
+            }
             Spacer(Modifier.height(12.dp))
-            PergamentKnopf("+  ZUTAT", { zeilen += ZutatZeile() })
+            if (sortieren) {
+                PergamentKnopf("FERTIG", { sortieren = false }, betont = true)
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PergamentKnopf("+  ZUTAT", { zeilen += ZutatZeile() })
+                    PergamentKnopf("+  ÜBERSCHRIFT", { zeilen += ZutatZeile(ueberschrift = true) })
+                    if (zeilen.size > 1) PergamentKnopf("↕  REIHENFOLGE", { sortieren = true })
+                }
+            }
             Spacer(Modifier.height(28.dp))
 
             Abschnitt("Fotos")
@@ -847,5 +900,64 @@ internal fun PergamentDialog(
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+}
+
+/** Zwischenüberschrift in der Zutatenliste, z. B. „Für den Boden“. */
+@Composable
+internal fun ZwischenUeberschrift(text: String, oben: Boolean) {
+    Text(
+        text,
+        modifier = Modifier.fillMaxWidth().padding(top = if (oben) 14.dp else 2.dp, bottom = 4.dp),
+        style = fliesstext.copy(color = Siegelrot, fontStyle = FontStyle.Italic, fontSize = 19.sp),
+    )
+}
+
+/** Reihenfolge ändern: jede Zeile mit großen Pfeilen nach oben und unten. */
+@Composable
+private fun ZutatenSortieren(zeilen: SnapshotStateList<ZutatZeile>) {
+    Text(
+        "Mit den Pfeilen verschiebst du Zutaten und Überschriften.",
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        style = TextStyle(color = TinteHell, fontFamily = BuchSchrift, fontStyle = FontStyle.Italic, fontSize = 15.sp),
+    )
+    zeilen.forEachIndexed { i, z ->
+        key(z) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val text = if (z.ueberschrift) {
+                    z.name.ifBlank { "(Überschrift)" }
+                } else {
+                    listOf(z.menge.trim(), z.einheit.trim(), z.name.trim().ifBlank { "(leer)" })
+                        .filter { it.isNotEmpty() }.joinToString(" ")
+                }
+                Text(
+                    text,
+                    modifier = Modifier.weight(1f),
+                    style = if (z.ueberschrift) {
+                        fliesstext.copy(color = Siegelrot, fontStyle = FontStyle.Italic)
+                    } else {
+                        fliesstext.copy(fontSize = 17.sp)
+                    },
+                )
+                Pfeil("▲", aktiv = i > 0) { zeilen.add(i - 1, zeilen.removeAt(i)) }
+                Pfeil("▼", aktiv = i < zeilen.lastIndex) { zeilen.add(i + 1, zeilen.removeAt(i)) }
+            }
+            HorizontalDivider(color = Tinte.copy(alpha = 0.10f))
+        }
+    }
+}
+
+@Composable
+private fun Pfeil(zeichen: String, aktiv: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clickable(enabled = aktiv, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(zeichen, style = TextStyle(color = if (aktiv) Tinte else Tinte.copy(alpha = 0.2f), fontSize = 18.sp))
     }
 }

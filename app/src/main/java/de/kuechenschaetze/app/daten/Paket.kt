@@ -90,7 +90,8 @@ object Paket {
                     JSONObject()
                         .put("menge", z.menge ?: JSONObject.NULL)
                         .put("einheit", z.einheit)
-                        .put("name", z.name),
+                        .put("name", z.name)
+                        .put("ueberschrift", z.istUeberschrift),
                 )
             }
             liste.put(
@@ -134,13 +135,16 @@ object Paket {
             val zl = o.optJSONArray("zutaten") ?: JSONArray()
             val zutaten = (0 until zl.length()).map { j ->
                 val z = zl.getJSONObject(j)
+                // "ueberschrift" fehlt in älteren Dateien → normale Zutat
+                val ueberschrift = z.optBoolean("ueberschrift", false)
                 Zutat(
                     position = j,
-                    menge = if (z.isNull("menge")) null else z.optDouble("menge").takeIf { it.isFinite() && it >= 0 },
-                    einheit = z.optString("einheit"),
+                    menge = if (ueberschrift || z.isNull("menge")) null else z.optDouble("menge").takeIf { it.isFinite() && it >= 0 },
+                    einheit = if (ueberschrift) "" else z.optString("einheit"),
                     name = z.optString("name"),
+                    istUeberschrift = ueberschrift,
                 )
-            }.filter { it.name.isNotBlank() }
+            }.filter { it.name.isNotBlank() }.mapIndexed { j, z -> z.copy(position = j) }
             PaketRezept(
                 Rezept(
                     uid = uid,
@@ -184,6 +188,7 @@ fun fingerabdruck(rezept: Rezept, zutaten: List<Zutat>): String = buildString {
     append(rezept.notiz.trim()).append('\u0001')
     append(rezept.istOriginal).append('\u0001')
     zutaten.sortedBy { it.position }.forEach { z ->
+        if (z.istUeberschrift) append("#")
         append(z.menge).append('|').append(z.einheit.trim()).append('|').append(z.name.trim()).append('\u0002')
     }
 }

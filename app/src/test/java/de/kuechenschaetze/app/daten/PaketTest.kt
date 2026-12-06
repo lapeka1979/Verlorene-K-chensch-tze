@@ -91,4 +91,26 @@ class PaketTest {
         assertEquals(ImportStatus.NEU, plan[3].status)
         assertEquals(ImportWahl.UEBERNEHMEN, plan[3].vorschlag)
     }
+
+    @Test
+    fun ueberschriftenWerdenGespeichert() {
+        val mit = listOf(
+            Zutat(position = 0, name = "Für den Boden", istUeberschrift = true),
+            Zutat(position = 1, menge = 200.0, einheit = "g", name = "Mehl"),
+        )
+        val p = Paket.jsonLesen(Paket.jsonSchreiben(listOf(PaketRezept(rezept, mit)))).first()
+        assertEquals(true, p.zutaten[0].istUeberschrift)
+        assertNull(p.zutaten[0].menge)
+        assertEquals(false, p.zutaten[1].istUeberschrift)
+        assertEquals(fingerabdruck(rezept, mit), fingerabdruck(p.rezept, p.zutaten))
+    }
+
+    @Test
+    fun alteDateienOhneUeberschriftBleibenLesbar() {
+        val alt = """{"format":"verlorene-kuechenschaetze","version":1,"rezepte":[{"uid":"u1","titel":"Ayran",
+            "zutaten":[{"menge":500,"einheit":"g","name":"Joghurt"}]}]}"""
+        val z = Paket.jsonLesen(alt).first().zutaten.single()
+        assertEquals(false, z.istUeberschrift)
+        assertEquals(500.0, z.menge!!, 1e-9)
+    }
 }

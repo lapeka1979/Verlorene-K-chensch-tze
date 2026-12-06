@@ -279,7 +279,13 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
         if (edition == Edition.PRACHT && fotos.isNotEmpty()) foto(s, fotos.first(), messen)
 
         s.block(layout("ZUTATEN · FÜR ${r.portionen} ${if (r.portionen == 1) "PERSON" else "PERSONEN"}", abschnittStift), 8f)
-        d.zutaten.sortedBy { it.position }.forEach { z ->
+        val ueberschriftStift = stift(kursivSchrift, textStift.textSize + 1f, if (edition == Edition.PRACHT) rot else tinte)
+        d.zutaten.sortedBy { it.position }.forEachIndexed { i, z ->
+            if (z.istUeberschrift) {
+                if (i > 0) s.abstand(8f)
+                s.block(layout(z.name, ueberschriftStift), 4f)
+                return@forEachIndexed
+            }
             val menge = listOfNotNull(z.menge?.let { mengeSchreiben(it) }, z.einheit.ifBlank { null }).joinToString(" ")
             val text = SpannableStringBuilder()
             if (edition == Edition.KUECHE) text.append("☐  ")
