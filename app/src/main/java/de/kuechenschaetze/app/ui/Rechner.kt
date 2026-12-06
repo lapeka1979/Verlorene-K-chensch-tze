@@ -194,7 +194,11 @@ fun RechnerSeite(id: Long, zurueckText: String, onZurueck: () -> Unit) {
         Spacer(Modifier.height(14.dp))
 
         val ergebnis = umrechnen(zutaten, faktor, eier, sortierung)
-        ergebnis.forEach { u ->
+        ergebnis.forEachIndexed { i, u ->
+            if (u.zutat.istUeberschrift) {
+                ZwischenUeberschrift(u.zutat.name, oben = i > 0)
+                return@forEachIndexed
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Text(
                     listOfNotNull(u.menge?.let { mengeSchreiben(it) }, u.einheit.ifBlank { null }).joinToString(" "),

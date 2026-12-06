@@ -68,7 +68,7 @@ fun AbgleichKapitel(onZurueck: () -> Unit) {
         e.fritzAdresse = adresse.trim().ifBlank { "fritz.box" }
         e.fritzBenutzer = benutzer.trim()
         e.fritzPasswort = passwort
-        e.fritzOrdner = ordner.trim().ifBlank { "Kuechenschaetze" }
+        e.fritzOrdner = ordner.trim().ifBlank { "Rezeptgold" }
     }
 
     fun pruefen() {
@@ -215,7 +215,7 @@ fun AbgleichKapitel(onZurueck: () -> Unit) {
         )
         Spacer(Modifier.height(14.dp))
         FeldTitel("Ordner auf dem Speicher")
-        LinienFeld(ordner, { ordner = it }, "Kuechenschaetze", Modifier.fillMaxWidth(), tastatur = klein)
+        LinienFeld(ordner, { ordner = it }, "Rezeptgold", Modifier.fillMaxWidth(), tastatur = klein)
         Spacer(Modifier.height(18.dp))
         Abschnitt("Einmalig in der FRITZ!Box einrichten")
         listOf(

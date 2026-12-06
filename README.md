@@ -1,4 +1,6 @@
-# Verlorene Küchenschätze
+# Rezeptgold
+
+(früher „Verlorene Küchenschätze“; der Paketname `de.kuechenschaetze.app` bleibt gleich, damit Updates über die alte Version installiert werden können.)
 
 Android-App für Familienrezepte im Stil eines alten Lederbuchs.
 Kostenlos, ohne Werbung, ohne Konto, komplett offline.
@@ -8,7 +10,7 @@ Kostenlos, ohne Werbung, ohne Konto, komplett offline.
 Bei jeder Änderung baut GitHub automatisch eine fertige APK.
 
 1. Im Repo oben auf **Actions** tippen und den obersten grünen Lauf „APK bauen“ öffnen.
-2. Unten bei **Artifacts** auf `Kuechenschaetze-APK-…` tippen. Es lädt eine ZIP-Datei.
+2. Unten bei **Artifacts** auf `Rezeptgold-APK-…` tippen. Es lädt eine ZIP-Datei.
 3. ZIP öffnen, die `.apk` darin antippen und installieren
    (beim ersten Mal „Installation aus dieser Quelle erlauben“ bestätigen).
 
@@ -32,7 +34,9 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
 - **Intro und Outro:** Kerzenlicht, wachsender Çınarbaum, Abschiedsgruß beim Beenden
 - **Buch:** Ledereinband, aufklappender Deckel, Inhaltsverzeichnis als Hauptmenü
 - **I Rezepte:** anlegen, ansehen, bearbeiten, löschen; Kategorien, Suche, Fotos;
-  Originalschutz (Ändern/Löschen nur mit doppelter Bestätigung oder als Kopie)
+  Originalschutz (Ändern/Löschen nur mit doppelter Bestätigung oder als Kopie);
+  Zwischenüberschriften und verschiebbare Zutaten; beim Speichern wird automatisch die
+  Pracht-PDF unter `Downloads/Rezeptgold` abgelegt (ältere Fassung wird ersetzt)
 - **II Zutatenrechner:** nach Personen oder nach vorhandener Zutat; Eier-Rundung wählbar;
   Sortierung; g/kg und ml/l werden passend umgestellt
 - **III Bilder & Druck:** Fotos aus Galerie oder Kamera (nur auf dem Gerät);

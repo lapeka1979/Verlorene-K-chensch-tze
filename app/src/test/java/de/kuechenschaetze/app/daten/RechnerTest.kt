@@ -94,4 +94,26 @@ class RechnerTest {
         assertEquals(1.0, faktorPersonen(0, 4), 1e-9)
         assertEquals(1.0, faktorZutat(0.0, 4.0), 1e-9)
     }
+
+    @Test
+    fun ueberschriftenBleibenAnIhremPlatz() {
+        val torte = listOf(
+            Zutat(position = 0, name = "Für den Boden", istUeberschrift = true),
+            z(1, 200.0, "g", "Mehl"),
+            z(2, 1.0, "", "Ei"),
+            z(3, 100.0, "g", "Butter"),
+            Zutat(position = 4, name = "Für die Creme", istUeberschrift = true),
+            z(5, 500.0, "ml", "Milch"),
+            z(6, 125.0, "g", "Zucker"),
+        )
+        val e = umrechnen(torte, 2.0, EierModus.KAUFMAENNISCH, Sortierung.ALPHABETISCH)
+        assertEquals(
+            listOf("Für den Boden", "Butter", "Ei", "Mehl", "Für die Creme", "Milch", "Zucker"),
+            e.map { it.zutat.name },
+        )
+        assertEquals(null, e[0].menge)
+        assertFalse(istEi(Zutat(name = "Eier", istUeberschrift = true)))
+        val m = umrechnen(torte, 1.0, EierModus.GENAU, Sortierung.MENGE).map { it.zutat.name }
+        assertEquals(listOf("Für den Boden", "Mehl", "Butter", "Ei", "Für die Creme", "Milch", "Zucker"), m)
+    }
 }

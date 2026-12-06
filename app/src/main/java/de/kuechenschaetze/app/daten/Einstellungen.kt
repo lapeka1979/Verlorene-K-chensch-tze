@@ -31,7 +31,7 @@ class Einstellungen(context: Context) {
         set(wert) = zugang.edit().putString("passwort", wert).apply()
 
     var fritzOrdner: String
-        get() = zugang.getString("ordner", null) ?: "Kuechenschaetze"
+        get() = zugang.getString("ordner", null) ?: "Rezeptgold"
         set(wert) = zugang.edit().putString("ordner", wert).apply()
 
     /** Stand beim letzten Abgleich: uid → Änderungszeitpunkt. */

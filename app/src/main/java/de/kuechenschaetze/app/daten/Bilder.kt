@@ -85,14 +85,17 @@ class BildSpeicher(context: Context) {
 
     private fun verkleinern(oeffnen: () -> InputStream?, ziel: File): Boolean = runCatching {
         val masse = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        oeffnen()?.use { BitmapFactory.decodeStream(it, null, masse) } ?: return false
+        // Achtung: Beim reinen Ausmessen liefert decodeStream immer null – das ist kein Fehler.
+        // Nur ein Stream, der sich gar nicht öffnen lässt, ist ein Fehler.
+        val stream = oeffnen() ?: return false
+        stream.use { BitmapFactory.decodeStream(it, null, masse) }
         if (masse.outWidth <= 0 || masse.outHeight <= 0) return false
         var stichprobe = 1
         while (max(masse.outWidth, masse.outHeight) / (stichprobe * 2) >= MAX_KANTE) stichprobe *= 2
         val bild = oeffnen()?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = stichprobe })
         } ?: return false
-        val drehung = oeffnen()?.use { drehungAusExif(it) } ?: 0
+        val drehung = runCatching { oeffnen()?.use { drehungAusExif(it) } }.getOrNull() ?: 0
         var fertig = bild
         val faktor = MAX_KANTE.toFloat() / max(bild.width, bild.height)
         if (faktor < 1f || drehung != 0) {

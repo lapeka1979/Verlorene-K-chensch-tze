@@ -77,7 +77,7 @@ fun DruckKapitel(onZurueck: () -> Unit) {
                     )
                     Spacer(Modifier.height(12.dp))
                     PergamentKnopf("PDF ERSTELLEN", {
-                        pdf.speichern(e, "Verlorene Küchenschätze – ${e.titel}.pdf", true) { dao.alleMitZutaten() }
+                        pdf.speichern(e, "Rezeptgold – ${e.titel}.pdf", true) { dao.alleMitZutaten() }
                     }, betont = e == Edition.PRACHT)
                 }
             }
