@@ -107,12 +107,8 @@ fun Intro(onFertig: () -> Unit) {
             ) {
                 val praegung = Shadow(Color.Black.copy(alpha = 0.8f), Offset(2f, 3f), 6f)
                 Text(
-                    "Verlorene",
-                    style = TextStyle(brush = goldPinsel(), fontFamily = TitelSchrift, fontSize = 26.sp, letterSpacing = 2.sp, shadow = praegung),
-                )
-                Text(
-                    "Küchenschätze",
-                    style = TextStyle(brush = goldPinsel(), fontFamily = TitelSchrift, fontWeight = FontWeight.Bold, fontSize = 36.sp, shadow = praegung),
+                    "Rezeptgold",
+                    style = TextStyle(brush = goldPinsel(), fontFamily = TitelSchrift, fontWeight = FontWeight.Bold, fontSize = 40.sp, shadow = praegung),
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(

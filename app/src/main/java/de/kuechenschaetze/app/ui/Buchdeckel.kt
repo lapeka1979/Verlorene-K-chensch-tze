@@ -150,25 +150,12 @@ fun Buchdeckel(onOeffnen: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun Titel() {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val gross = (maxWidth.value / 8.6f).coerceIn(22f, 40f).sp
-        val klein = (maxWidth.value / 11f).coerceIn(18f, 30f).sp
+        val gross = (maxWidth.value / 7.2f).coerceIn(26f, 46f).sp
         val pinsel = goldPinsel()
         val praegung = Shadow(Color.Black.copy(alpha = 0.75f), Offset(2f, 3f), 5f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Verlorene",
-                maxLines = 1,
-                style = TextStyle(
-                    brush = pinsel,
-                    fontFamily = TitelSchrift,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = klein,
-                    letterSpacing = 2.sp,
-                    shadow = praegung,
-                ),
-            )
-            Text(
-                text = "Küchenschätze",
+                text = "Rezeptgold",
                 maxLines = 1,
                 style = TextStyle(
                     brush = pinsel,

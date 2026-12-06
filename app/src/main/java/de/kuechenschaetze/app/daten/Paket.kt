@@ -122,7 +122,7 @@ object Paket {
         } catch (e: Exception) {
             throw PaketFehler("Die Rezeptdaten sind beschädigt.")
         }
-        if (wurzel.optString("format") != FORMAT) throw PaketFehler("Das ist keine Datei der Küchenschätze.")
+        if (wurzel.optString("format") != FORMAT) throw PaketFehler("Das ist keine Rezeptgold-Datei.")
         if (wurzel.optInt("version", 0) > VERSION) {
             throw PaketFehler("Die Datei stammt aus einer neueren Version der App. Bitte die App aktualisieren.")
         }

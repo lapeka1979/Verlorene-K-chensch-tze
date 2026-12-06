@@ -107,7 +107,7 @@ fun TeilenKapitel(onZurueck: () -> Unit) {
                 style = fliesstext,
             )
             Spacer(Modifier.height(12.dp))
-            PergamentKnopf("ALLE REZEPTE SICHERN", { sichern.launch("Kuechenschaetze-$heute.$PAKET_ENDUNG") }, betont = true)
+            PergamentKnopf("ALLE REZEPTE SICHERN", { sichern.launch("Rezeptgold-$heute.$PAKET_ENDUNG") }, betont = true)
             Spacer(Modifier.height(28.dp))
 
             Abschnitt("Weitergeben")
@@ -120,10 +120,10 @@ fun TeilenKapitel(onZurueck: () -> Unit) {
             PergamentKnopf("GANZES BUCH TEILEN", {
                 arbeitet = true
                 scope.launch {
-                    val datei = File(teilenOrdner(context), "Kuechenschaetze-$heute.$PAKET_ENDUNG")
+                    val datei = File(teilenOrdner(context), "Rezeptgold-$heute.$PAKET_ENDUNG")
                     val ok = runCatching { dienste.exportieren(datei.outputStream()) }.isSuccess
                     arbeitet = false
-                    if (ok) dateiTeilen(context, datei, "application/octet-stream", "Verlorene Küchenschätze")
+                    if (ok) dateiTeilen(context, datei, "application/octet-stream", "Rezeptgold")
                     else meldung(context, "Das Buch konnte nicht vorbereitet werden.")
                 }
             })

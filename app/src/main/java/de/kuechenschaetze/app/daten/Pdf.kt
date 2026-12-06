@@ -194,7 +194,7 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
 
     private fun fusszeile(c: Canvas, nr: Int) {
         val p = TextPaint(kleinStift).apply { textAlign = Paint.Align.CENTER }
-        val text = if (edition == Edition.PRACHT) "— $nr —" else "Verlorene Küchenschätze · Seite $nr"
+        val text = if (edition == Edition.PRACHT) "— $nr —" else "Rezeptgold · Seite $nr"
         c.drawText(text, breite / 2f, hoehe - (if (edition == Edition.PRACHT) 46f else 30f), p)
     }
 
@@ -225,8 +225,7 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
         if (edition == Edition.PRACHT) baum(c, breite / 2f, 470f, 210f)
         val mitte = Layout.Alignment.ALIGN_CENTER
         s.y = 150f
-        s.block(layout("Verlorene", stift(titelSchrift, 26f, tinte).apply { letterSpacing = 0.08f }, ausrichtung = mitte))
-        s.block(layout("Küchenschätze", stift(titelSchrift, 40f, tinte), ausrichtung = mitte), 10f)
+        s.block(layout("Rezeptgold", stift(titelSchrift, 44f, tinte), ausrichtung = mitte), 10f)
         s.block(layout("Rezepte, bewahrt für die nächsten Generationen", kursivStift, ausrichtung = mitte))
         s.y = 640f
         val datum = SimpleDateFormat("MMMM yyyy", Locale.GERMANY).format(Date())
