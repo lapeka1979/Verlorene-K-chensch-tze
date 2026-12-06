@@ -60,6 +60,7 @@ import de.kuechenschaetze.app.daten.BildSpeicher
 import de.kuechenschaetze.app.daten.Buchdienste
 import de.kuechenschaetze.app.daten.Edition
 import de.kuechenschaetze.app.daten.KuechenDatenbank
+import de.kuechenschaetze.app.daten.PdfAblage
 import de.kuechenschaetze.app.daten.Rezept
 import de.kuechenschaetze.app.daten.RezeptDao
 import de.kuechenschaetze.app.daten.Zutat
@@ -542,10 +543,18 @@ private fun RezeptEditor(
         scope.launch {
             val neueId = dao.speichern(rezept, zutaten)
             val liste = fotos.toList()
-            withContext(Dispatchers.IO) {
+            val pdfOk = withContext(Dispatchers.IO) {
                 bilder.uebernehmen(rezept.uid, liste)
                 bilder.entwurfAufraeumen()
+                // Pracht-PDF automatisch ablegen; eine ältere Fassung wird ersetzt
+                runCatching { dao.ladeRezept(neueId)?.let { PdfAblage(context).speichern(it) } ?: false }
+                    .getOrDefault(false)
             }
+            meldung(
+                context,
+                if (pdfOk) "Gespeichert. Pracht-PDF liegt unter Downloads/${PdfAblage.ORDNER}."
+                else "Gespeichert. Die PDF konnte nicht abgelegt werden.",
+            )
             onFertig(neueId)
         }
     }

@@ -34,7 +34,9 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
 - **Intro und Outro:** Kerzenlicht, wachsender Çınarbaum, Abschiedsgruß beim Beenden
 - **Buch:** Ledereinband, aufklappender Deckel, Inhaltsverzeichnis als Hauptmenü
 - **I Rezepte:** anlegen, ansehen, bearbeiten, löschen; Kategorien, Suche, Fotos;
-  Originalschutz (Ändern/Löschen nur mit doppelter Bestätigung oder als Kopie)
+  Originalschutz (Ändern/Löschen nur mit doppelter Bestätigung oder als Kopie);
+  Zwischenüberschriften und verschiebbare Zutaten; beim Speichern wird automatisch die
+  Pracht-PDF unter `Downloads/Rezeptgold` abgelegt (ältere Fassung wird ersetzt)
 - **II Zutatenrechner:** nach Personen oder nach vorhandener Zutat; Eier-Rundung wählbar;
   Sortierung; g/kg und ml/l werden passend umgestellt
 - **III Bilder & Druck:** Fotos aus Galerie oder Kamera (nur auf dem Gerät);
