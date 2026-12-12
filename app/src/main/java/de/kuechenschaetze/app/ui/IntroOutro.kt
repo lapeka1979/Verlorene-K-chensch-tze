@@ -57,7 +57,7 @@ fun Intro(onFertig: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(if (design.kerze) Color.Black else LederDunkel)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onFertig)
             .graphicsLayer { alpha = ausblenden },
     ) {
@@ -67,7 +67,7 @@ fun Intro(onFertig: () -> Unit) {
                 .graphicsLayer { alpha = licht }
                 .lederTextur()
                 .drawBehind {
-                    drawRect(Color.Black.copy(alpha = 0.45f))
+                    if (design.kerze) drawRect(Color.Black.copy(alpha = 0.45f))
                     drawRect(
                         Brush.radialGradient(
                             listOf(Kerzenschein.copy(alpha = 0.35f * licht), Color.Transparent),
@@ -105,7 +105,7 @@ fun Intro(onFertig: () -> Unit) {
                 },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val praegung = Shadow(Color.Black.copy(alpha = 0.8f), Offset(2f, 3f), 6f)
+                val praegung = Shadow(praegeschatten(0.8f), Offset(2f, 3f), 6f)
                 Text(
                     "Rezeptgold",
                     style = TextStyle(brush = goldPinsel(), fontFamily = TitelSchrift, fontWeight = FontWeight.Bold, fontSize = 40.sp, shadow = praegung),
@@ -137,7 +137,7 @@ fun Outro(onFertig: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(if (design.kerze) Color.Black else LederDunkel)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onFertig),
         contentAlignment = Alignment.Center,
     ) {
@@ -147,7 +147,7 @@ fun Outro(onFertig: () -> Unit) {
                 .graphicsLayer { alpha = 1f - erloeschen }
                 .lederTextur()
                 .drawBehind {
-                    drawRect(Color.Black.copy(alpha = 0.5f))
+                    if (design.kerze) drawRect(Color.Black.copy(alpha = 0.5f))
                     drawRect(
                         Brush.radialGradient(
                             listOf(Kerzenschein.copy(alpha = 0.32f * (1f - erloeschen)), Color.Transparent),
@@ -165,7 +165,7 @@ fun Outro(onFertig: () -> Unit) {
             Spacer(Modifier.height(30.dp))
             Text(
                 "Afiyet olsun",
-                style = TextStyle(brush = goldPinsel(), fontFamily = TitelSchrift, fontSize = 32.sp, shadow = Shadow(Color.Black, Offset(2f, 3f), 6f)),
+                style = TextStyle(brush = goldPinsel(), fontFamily = TitelSchrift, fontSize = 32.sp, shadow = Shadow(praegeschatten(1f), Offset(2f, 3f), 6f)),
             )
             Spacer(Modifier.height(6.dp))
             Text(

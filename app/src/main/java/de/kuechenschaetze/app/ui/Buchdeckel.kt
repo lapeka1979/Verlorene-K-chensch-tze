@@ -64,6 +64,7 @@ fun Buchdeckel(onOeffnen: () -> Unit, modifier: Modifier = Modifier) {
             .fillMaxSize()
             .lederTextur()
             .drawBehind {
+                if (design.falz) {
                 // Buchrücken / Falz links
                 drawRect(
                     Brush.horizontalGradient(
@@ -79,10 +80,11 @@ fun Buchdeckel(onOeffnen: () -> Unit, modifier: Modifier = Modifier) {
                     Color(0xFFC89466).copy(alpha = 0.15f),
                     Offset(32.dp.toPx(), 0f), Offset(32.dp.toPx(), size.height), 1.dp.toPx(),
                 )
+                }
                 // warmes Kerzenlicht von unten
                 drawRect(
                     Brush.radialGradient(
-                        colors = listOf(Kerzenschein.copy(alpha = 0.26f * flackern), Color.Transparent),
+                        colors = listOf(Kerzenschein.copy(alpha = kerzenGlut() * flackern), Color.Transparent),
                         center = Offset(size.width / 2f, size.height * 0.98f),
                         radius = size.width * 1.1f,
                     )
@@ -100,9 +102,9 @@ fun Buchdeckel(onOeffnen: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(start = 34.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = if (design.falz) 34.dp else 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         ) {
-            Goldrahmen(Modifier.fillMaxSize())
+            DeckelSchmuck(Modifier.fillMaxSize())
 
             Column(
                 modifier = Modifier
@@ -123,7 +125,7 @@ fun Buchdeckel(onOeffnen: () -> Unit, modifier: Modifier = Modifier) {
                         fontStyle = FontStyle.Italic,
                         fontSize = 17.sp,
                         textAlign = TextAlign.Center,
-                        shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(1f, 2f), 3f),
+                        shadow = Shadow(praegeschatten(0.6f), Offset(1f, 2f), 3f),
                     ),
                 )
                 Spacer(Modifier.height(30.dp))
@@ -132,7 +134,7 @@ fun Buchdeckel(onOeffnen: () -> Unit, modifier: Modifier = Modifier) {
                 OrnamentTrenner(Modifier.padding(horizontal = 24.dp), farbe = Gold.copy(alpha = 0.8f))
                 Spacer(Modifier.height(30.dp))
                 Text(
-                    text = "ZUM ÖFFNEN BERÜHREN",
+                    text = design.oeffnenText,
                     style = TextStyle(
                         color = GoldHell,
                         fontFamily = KapitelSchrift,
@@ -152,7 +154,7 @@ private fun Titel() {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val gross = (maxWidth.value / 7.2f).coerceIn(26f, 46f).sp
         val pinsel = goldPinsel()
-        val praegung = Shadow(Color.Black.copy(alpha = 0.75f), Offset(2f, 3f), 5f)
+        val praegung = Shadow(praegeschatten(0.75f), Offset(2f, 3f), 5f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = "Rezeptgold",
@@ -180,6 +182,7 @@ private class Funke(
 /** Langsam aufsteigende Goldfunken mit leichtem Schein. */
 @Composable
 internal fun Funken(modifier: Modifier = Modifier) {
+    if (!design.kerze) return
     val funken = remember {
         val zufall = Random(1979)
         List(40) {
@@ -210,4 +213,11 @@ internal fun Funken(modifier: Modifier = Modifier) {
             drawCircle(GoldHell.copy(alpha = alpha), r, mitte)
         }
     }
+}
+
+/** Stärke des warmen Lichts auf dem Einband, je nach Design. */
+private fun kerzenGlut(): Float = when (design.deckel) {
+    DeckelStil.LEDER -> 0.26f
+    DeckelStil.NACHT -> 0.12f
+    else -> 0f
 }
