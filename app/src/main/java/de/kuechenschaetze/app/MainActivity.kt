@@ -18,7 +18,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) geteiltLesen(intent)
         enableEdgeToEdge()
-        DesignWahl.aktuell = Designs.nachId(Einstellungen(this).design)
+        val einstellungen = Einstellungen(this)
+        DesignWahl.aktuell = Designs.nachId(einstellungen.design)
+        DesignWahl.schriftGroesse = einstellungen.schriftgroesse
         setContent {
             KuechenschaetzeApp()
         }

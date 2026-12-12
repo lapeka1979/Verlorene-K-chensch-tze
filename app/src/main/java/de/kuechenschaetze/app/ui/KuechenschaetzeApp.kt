@@ -18,6 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +77,10 @@ fun KuechenschaetzeApp() {
             lightColorScheme(primary = Siegelrot, background = LederDunkel, surface = Leder)
         },
     ) {
+      // Schriftgröße: Grundfaktor des Designs mal Wahl in den Einstellungen
+      val dichte = LocalDensity.current
+      val schrift = dichte.fontScale * aktuellesDesign.schriftFaktor * DesignWahl.schriftGroesse
+      CompositionLocalProvider(LocalDensity provides Density(dichte.density, schrift)) {
       // Beim Designwechsel alles frisch zeichnen (Texturen werden zwischengespeichert)
       key(aktuellesDesign.id) {
         BackHandler(enabled = buchOffen) {
@@ -147,6 +154,7 @@ fun KuechenschaetzeApp() {
             }
         }
         }
+      }
       }
     }
 }
