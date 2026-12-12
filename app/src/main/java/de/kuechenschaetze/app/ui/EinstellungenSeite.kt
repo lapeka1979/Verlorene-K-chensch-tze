@@ -317,7 +317,11 @@ private fun MiniEinband(d: Design) {
                 style = TextStyle(color = d.goldMatt, fontFamily = d.buchSchrift, fontStyle = FontStyle.Italic, fontSize = 18.sp, textAlign = TextAlign.Center),
             )
             Spacer(Modifier.height(24.dp))
-            CinarBaum(Modifier.size(190.dp), farben = listOf(d.goldDunkel, d.gold, d.goldHell), schattenFarbe = Color.Transparent, kessel = d.kessel)
+            if (d.kessel) {
+                ZauberbuchEmblem(Modifier.size(190.dp), farben = listOf(d.goldDunkel, d.gold, d.goldHell), schattenFarbe = Color.Transparent, animiert = false)
+            } else {
+                CinarBaum(Modifier.size(190.dp), farben = listOf(d.goldDunkel, d.gold, d.goldHell), schattenFarbe = Color.Transparent, kessel = false)
+            }
             Spacer(Modifier.height(30.dp))
             Text(d.oeffnenText, style = TextStyle(color = d.goldHell, fontFamily = d.kapitelSchrift, fontSize = 15.sp, letterSpacing = 2.sp))
         }

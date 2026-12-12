@@ -45,7 +45,8 @@ private fun abschnitt(t: Float, von: Float, bis: Float) = ((t - von) / (bis - vo
 fun Intro(onFertig: () -> Unit) {
     val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        t.animateTo(1f, tween(4200, easing = LinearEasing))
+        // Im Zauberbuch läuft die Kessel-Szene einmal ganz durch.
+        t.animateTo(1f, tween(if (design.kessel) 6200 else 4200, easing = LinearEasing))
         onFertig()
     }
     val z = t.value
@@ -83,7 +84,11 @@ fun Intro(onFertig: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            CinarBaum(
+            if (design.kessel) ZauberkesselSzene(
+                Modifier
+                    .size(250.dp)
+                    .graphicsLayer { alpha = wachsen },
+            ) else CinarBaum(
                 Modifier
                     .size(240.dp)
                     .graphicsLayer {

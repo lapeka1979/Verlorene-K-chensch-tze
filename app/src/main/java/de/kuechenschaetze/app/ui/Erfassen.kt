@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -490,6 +491,14 @@ fun RezeptErfassen(
 
         if (liest) {
             Spacer(Modifier.height(16.dp))
+            if (design.kessel) {
+                ZauberkesselSzene(
+                    modifier = Modifier.size(130.dp),
+                    farben = listOf(Tinte, GoldDunkel, Gold),
+                    schattenFarbe = Color.Transparent,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
             Text(
                 if (zustand.stapelLaeuft) "Foto ${zustand.stapelGesamt - zustand.stapel.size + 1} von ${zustand.stapelGesamt} wird gelesen …"
                 else "Die Seite wird gelesen …",

@@ -191,11 +191,19 @@ fun Inhaltsverzeichnis(
         }
 
         Spacer(Modifier.height(28.dp))
-        CinarBaum(
-            modifier = Modifier.size(96.dp),
-            farben = listOf(Tinte, TinteHell, GoldDunkel),
-            schattenFarbe = Color.Transparent,
-        )
+        if (design.kessel) {
+            ZauberkesselSzene(
+                modifier = Modifier.size(150.dp),
+                farben = listOf(Tinte, GoldDunkel, Gold),
+                schattenFarbe = Color.Transparent,
+            )
+        } else {
+            CinarBaum(
+                modifier = Modifier.size(96.dp),
+                farben = listOf(Tinte, TinteHell, GoldDunkel),
+                schattenFarbe = Color.Transparent,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         TextButton(onClick = onSchliessen) {
             Text(
