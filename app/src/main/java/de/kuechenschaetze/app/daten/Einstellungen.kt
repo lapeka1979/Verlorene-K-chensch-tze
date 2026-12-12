@@ -28,6 +28,20 @@ class Einstellungen(context: Context) {
         get() = allgemein.getFloat("schriftgroesse", 1f)
         set(wert) = allgemein.edit().putFloat("schriftgroesse", wert).apply()
 
+    /** Zuletzt geöffnete Rezepte (IDs, neuestes zuerst). */
+    var zuletzt: List<Long>
+        get() = allgemein.getString("zuletzt", null).orEmpty().split(",").mapNotNull { it.trim().toLongOrNull() }
+        set(wert) = allgemein.edit().putString("zuletzt", wert.take(20).joinToString(",")).apply()
+
+    fun gesehen(id: Long) {
+        zuletzt = listOf(id) + zuletzt.filter { it != id }
+    }
+
+    /** Einmalig: die neue Oberfläche als Standard setzen (ältere Wahl bleibt in den Einstellungen wählbar). */
+    var oberflaecheEingefuehrt: Boolean
+        get() = allgemein.getBoolean("oberflaeche_eingefuehrt", false)
+        set(wert) = allgemein.edit().putBoolean("oberflaeche_eingefuehrt", wert).apply()
+
     var fritzAdresse: String
         get() = zugang.getString("adresse", null) ?: "fritz.box"
         set(wert) = zugang.edit().putString("adresse", wert).apply()

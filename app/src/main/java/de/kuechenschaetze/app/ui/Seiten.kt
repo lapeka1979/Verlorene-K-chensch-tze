@@ -101,7 +101,10 @@ fun Buchseite(
             .fillMaxSize()
             .background(LederDunkel)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(start = 6.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            .then(
+                if (design.oberflaeche != null) Modifier
+                else Modifier.padding(start = 6.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            ),
     ) {
         Column(
             modifier = Modifier
@@ -131,7 +134,10 @@ fun Buchseite(
                     }
                 }
                 .verticalScroll(rememberScrollState())
-                .padding(start = 36.dp, end = 26.dp, top = 30.dp, bottom = 30.dp),
+                .then(
+                    if (design.oberflaeche != null) Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp)
+                    else Modifier.padding(start = 36.dp, end = 26.dp, top = 30.dp, bottom = 30.dp),
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             content = inhalt,
         )

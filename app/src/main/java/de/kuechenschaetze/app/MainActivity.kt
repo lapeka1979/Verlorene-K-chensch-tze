@@ -19,6 +19,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) geteiltLesen(intent)
         enableEdgeToEdge()
         val einstellungen = Einstellungen(this)
+        if (!einstellungen.oberflaecheEingefuehrt) {
+            // Neue Oberfläche wird einmalig Standard; die bisherigen Designs bleiben wählbar
+            einstellungen.design = Designs.STANDARD.id
+            einstellungen.oberflaecheEingefuehrt = true
+        }
         DesignWahl.aktuell = Designs.nachId(einstellungen.design)
         DesignWahl.schriftGroesse = einstellungen.schriftgroesse
         setContent {

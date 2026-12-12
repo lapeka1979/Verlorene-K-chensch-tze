@@ -30,6 +30,14 @@ enum class DeckelStil {
     WASHI, LEINEN, TAFEL, RETRO, KREISE, BASAR, AQUARELL, BAUHAUS, ZEITUNG, KUPFER,
 }
 
+/**
+ * Aufbau der App. null = das Buch (Einband, Inhaltsverzeichnis, Kapitel).
+ * Sonst eine der zehn modernen Oberflächen mit eigener Startseite und Navigation.
+ */
+enum class Oberflaeche {
+    KUECHENHELFER, KOCHMODUS, MAGAZIN, KACHELN, SUCHE, FAMILIE, REGALE, LISTE, EINHAND, SCHWARZGOLD,
+}
+
 /** Wie eine Buchseite gezeichnet wird. */
 enum class SeitenStil { PERGAMENT, FLACH, KARTE, NACHT, LEINEN, TAFEL, MUSTER, AQUARELL, ZEITUNG }
 
@@ -80,6 +88,12 @@ class Design(
     val glanz: Boolean = ornamente,
     /** Grundvergrößerung aller Schriften in diesem Design (1 = normal). */
     val schriftFaktor: Float = 1f,
+    /** Moderne Oberfläche statt Buch (siehe [Oberflaeche]). */
+    val oberflaeche: Oberflaeche? = null,
+    /** Schrift auf Akzentflächen (Knöpfe in Siegelrot). */
+    val aufAkzent: Color = Color.White,
+    /** Zweite Akzentfarbe moderner Oberflächen. */
+    val zweitfarbe: Color = siegelrot,
 )
 
 private object Schriftarten {
@@ -181,6 +195,22 @@ private object Schriftarten {
     val merriweatherFett = aufrecht(R.font.merriweather_900, R.font.merriweather_900)
     val baskerville = aufrecht(R.font.libre_baskerville_400, R.font.libre_baskerville_700)
     val baskervilleFett = aufrecht(R.font.libre_baskerville_700, R.font.libre_baskerville_700)
+
+    // Schriften der modernen Oberflächen
+    val figtree = aufrecht(R.font.figtree_400, R.font.figtree_700)
+    val figtreeFett = aufrecht(R.font.figtree_700, R.font.figtree_700)
+    val jakarta = aufrecht(R.font.plus_jakarta_400, R.font.plus_jakarta_800)
+    val jakartaFett = aufrecht(R.font.plus_jakarta_800, R.font.plus_jakarta_800)
+    val outfit = aufrecht(R.font.outfit_400, R.font.outfit_600)
+    val outfitFett = aufrecht(R.font.outfit_600, R.font.outfit_600)
+    val plex = aufrecht(R.font.ibm_plex_sans_400, R.font.ibm_plex_sans_600)
+    val plexFett = aufrecht(R.font.ibm_plex_sans_600, R.font.ibm_plex_sans_600)
+    val dmSans = aufrecht(R.font.dm_sans_400, R.font.dm_sans_700)
+    val dmSansFett = aufrecht(R.font.dm_sans_700, R.font.dm_sans_700)
+    val nunitoLesbar = aufrecht(R.font.nunito_400, R.font.nunito_700)
+    val nunitoFett = aufrecht(R.font.nunito_700, R.font.nunito_700)
+    val interMittel = aufrecht(R.font.inter_400, R.font.inter_600)
+    val interMittelFett = aufrecht(R.font.inter_600, R.font.inter_600)
 
     val kalam = FontFamily(
         Font(R.font.kalam_400, FontWeight.Normal),
@@ -573,6 +603,116 @@ object Designs {
     )
 
     /** Besonders gut lesbare Designs (große, klare Schrift, ruhiger Hintergrund). */
+    /** Baut ein Design für eine moderne Oberfläche aus wenigen Grundfarben. */
+    private fun modern(
+        id: String, name: String, beschreibung: String, dunkel: Boolean,
+        grund: Color, karte: Color, linie: Color, text: Color, textMatt: Color,
+        akzent: Color, aufAkzent: Color, zweitfarbe: Color,
+        titel: FontFamily, fett: FontFamily, normal: FontFamily,
+        hinweis: String, faktor: Float, oberflaeche: Oberflaeche,
+    ) = Design(
+        id = id, name = name, beschreibung = beschreibung, dunkel = dunkel,
+        lederHell = karte, leder = grund, lederDunkel = grund,
+        pergamentHell = karte, pergament = grund, pergamentRand = linie,
+        tinte = text, tinteHell = textMatt,
+        gold = text, goldHell = akzent, goldMatt = textMatt, goldDunkel = akzent,
+        siegelrot = akzent, kerzenschein = akzent,
+        titelSchrift = titel, kapitelSchrift = fett, buchSchrift = normal,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = faktor,
+        oeffnenText = "Öffnen", schriftenHinweis = hinweis,
+        oberflaeche = oberflaeche, aufAkzent = aufAkzent, zweitfarbe = zweitfarbe,
+    )
+
+    val KUECHENHELFER = modern(
+        id = "kuechenhelfer", name = "1 · Küchenhelfer", beschreibung = "Leiste unten, große Fotokarten, Rechner im Rezept", dunkel = false,
+        grund = Color(0xFFFBF8F3), karte = Color(0xFFFFFFFF), linie = Color(0xFFECE6DC),
+        text = Color(0xFF26221C), textMatt = Color(0xFF6F6A62),
+        akzent = Color(0xFFDB8A1E), aufAkzent = Color(0xFFFFFFFF), zweitfarbe = Color(0xFF26221C),
+        titel = Schriftarten.figtreeFett, fett = Schriftarten.figtreeFett, normal = Schriftarten.figtree,
+        hinweis = "Figtree", faktor = 1.05f, oberflaeche = Oberflaeche.KUECHENHELFER,
+    )
+    val KOCHMODUS = modern(
+        id = "kochmodus", name = "2 · Kochmodus zuerst", beschreibung = "Riesige Schritte am Herd, Zutaten zum Abhaken", dunkel = true,
+        grund = Color(0xFF1E1E1C), karte = Color(0xFF2A2A27), linie = Color(0xFF3A3A36),
+        text = Color(0xFFF3F0E6), textMatt = Color(0xFFB3B0A6),
+        akzent = Color(0xFFC8E26A), aufAkzent = Color(0xFF1E1E1C), zweitfarbe = Color(0xFFC8E26A),
+        titel = Schriftarten.atkinsonFett, fett = Schriftarten.atkinsonFett, normal = Schriftarten.atkinson,
+        hinweis = "Atkinson Hyperlegible Next", faktor = 1.1f, oberflaeche = Oberflaeche.KOCHMODUS,
+    )
+    val MAGAZIN = modern(
+        id = "magazin", name = "3 · Familienmagazin", beschreibung = "Rezept des Tages, Reiter oben, ruhige Serifen", dunkel = false,
+        grund = Color(0xFFFAF8F3), karte = Color(0xFFFFFFFF), linie = Color(0xFFE3E0D8),
+        text = Color(0xFF1F2A24), textMatt = Color(0xFF6E766F),
+        akzent = Color(0xFFC4442E), aufAkzent = Color(0xFFFFFFFF), zweitfarbe = Color(0xFF1F3D2E),
+        titel = Schriftarten.sourceSerifFett, fett = Schriftarten.interMittelFett, normal = Schriftarten.interMittel,
+        hinweis = "Source Serif 4 & Inter", faktor = 1.05f, oberflaeche = Oberflaeche.MAGAZIN,
+    )
+    val KACHELN = modern(
+        id = "kacheln", name = "4 · Kachel-Übersicht", beschreibung = "Startseite aus bunten Kacheln, alles mit einem Tipp", dunkel = false,
+        grund = Color(0xFFFFFFFF), karte = Color(0xFFF3F1EC), linie = Color(0xFFECEAE4),
+        text = Color(0xFF1B1B1B), textMatt = Color(0xFF66645E),
+        akzent = Color(0xFF1B1B1B), aufAkzent = Color(0xFFFFFFFF), zweitfarbe = Color(0xFFDDEFD6),
+        titel = Schriftarten.jakartaFett, fett = Schriftarten.jakartaFett, normal = Schriftarten.jakarta,
+        hinweis = "Plus Jakarta Sans", faktor = 1.05f, oberflaeche = Oberflaeche.KACHELN,
+    )
+    val SUCHE = modern(
+        id = "suche", name = "5 · Suche zuerst", beschreibung = "Großes Suchfeld, Rezepte nach Zutaten finden", dunkel = false,
+        grund = Color(0xFFFFFFFF), karte = Color(0xFFF4F6FA), linie = Color(0xFFE6E8EE),
+        text = Color(0xFF0B0B0B), textMatt = Color(0xFF666A72),
+        akzent = Color(0xFF2457D6), aufAkzent = Color(0xFFFFFFFF), zweitfarbe = Color(0xFF2457D6),
+        titel = Schriftarten.interMittelFett, fett = Schriftarten.interMittelFett, normal = Schriftarten.interMittel,
+        hinweis = "Inter", faktor = 1.05f, oberflaeche = Oberflaeche.SUCHE,
+    )
+    val FAMILIE = modern(
+        id = "familie", name = "6 · Familienrezepte", beschreibung = "Rezepte nach Menschen, mit Geschichten und Familienbaum", dunkel = false,
+        grund = Color(0xFFF6F1E5), karte = Color(0xFFFFFFFF), linie = Color(0xFFE4DCC8),
+        text = Color(0xFF2B2B24), textMatt = Color(0xFF676B61),
+        akzent = Color(0xFFC2603A), aufAkzent = Color(0xFFFFFFFF), zweitfarbe = Color(0xFF5F7F55),
+        titel = Schriftarten.nunitoFett, fett = Schriftarten.nunitoFett, normal = Schriftarten.nunitoLesbar,
+        hinweis = "Nunito", faktor = 1.08f, oberflaeche = Oberflaeche.FAMILIE,
+    )
+    val REGALE = modern(
+        id = "regale", name = "7 · Rezept-Regale", beschreibung = "Fotoregale nach Kategorien, dunkler Grund", dunkel = true,
+        grund = Color(0xFF0F1424), karte = Color(0xFF1B2238), linie = Color(0xFF2A3350),
+        text = Color(0xFFFFFFFF), textMatt = Color(0xFFB9BFCF),
+        akzent = Color(0xFFFF7A59), aufAkzent = Color(0xFF10131F), zweitfarbe = Color(0xFFFF7A59),
+        titel = Schriftarten.outfitFett, fett = Schriftarten.outfitFett, normal = Schriftarten.outfit,
+        hinweis = "Outfit", faktor = 1.05f, oberflaeche = Oberflaeche.REGALE,
+    )
+    val LISTE = modern(
+        id = "liste", name = "8 · Klare Liste", beschreibung = "Kompakte A–Z-Liste, Schieberegler, Menü an der Seite", dunkel = false,
+        grund = Color(0xFFF1F2F4), karte = Color(0xFFFFFFFF), linie = Color(0xFFE4E6EA),
+        text = Color(0xFF1D2228), textMatt = Color(0xFF646B75),
+        akzent = Color(0xFFE8620F), aufAkzent = Color(0xFFFFFFFF), zweitfarbe = Color(0xFFE8620F),
+        titel = Schriftarten.plexFett, fett = Schriftarten.plexFett, normal = Schriftarten.plex,
+        hinweis = "IBM Plex Sans", faktor = 1.05f, oberflaeche = Oberflaeche.LISTE,
+    )
+    val EINHAND = modern(
+        id = "einhand", name = "9 · Einhand-Bedienung", beschreibung = "Alle Knöpfe unten im Daumenbereich, sehr große Schrift", dunkel = false,
+        grund = Color(0xFFFFFFFF), karte = Color(0xFFE5F0EF), linie = Color(0xFFE1E8E7),
+        text = Color(0xFF13201F), textMatt = Color(0xFF56635F),
+        akzent = Color(0xFF0F716D), aufAkzent = Color(0xFFFFFFFF), zweitfarbe = Color(0xFFF4C84A),
+        titel = Schriftarten.lexendFett, fett = Schriftarten.lexendFett, normal = Schriftarten.lexend,
+        hinweis = "Lexend", faktor = 1.15f, oberflaeche = Oberflaeche.EINHAND,
+    )
+    val SCHWARZGOLD = modern(
+        id = "schwarzgold", name = "10 · Schwarz & Gold", beschreibung = "Tiefschwarz, ein goldener Akzent, nur Schrift und Fotos", dunkel = true,
+        grund = Color(0xFF0A0A0A), karte = Color(0xFF161616), linie = Color(0xFF262626),
+        text = Color(0xFFF5F2EA), textMatt = Color(0xFFA39E92),
+        akzent = Color(0xFFD9A84A), aufAkzent = Color(0xFF0A0A0A), zweitfarbe = Color(0xFFD9A84A),
+        titel = Schriftarten.dmSansFett, fett = Schriftarten.dmSansFett, normal = Schriftarten.dmSans,
+        hinweis = "DM Sans", faktor = 1.05f, oberflaeche = Oberflaeche.SCHWARZGOLD,
+    )
+
+    /** Die zehn modernen Oberflächen (eigener Aufbau statt Buch). */
+    val oberflaechen: List<Design> = listOf(
+        KUECHENHELFER, KOCHMODUS, MAGAZIN, KACHELN, SUCHE, FAMILIE, REGALE, LISTE, EINHAND, SCHWARZGOLD,
+    )
+
+    /** Standard für neue Installationen. */
+    val STANDARD: Design get() = KUECHENHELFER
+
     val lesbar: List<Design> = listOf(
         KLAR, BUCHSCHRIFT, BILDSCHIRMBUCH, FREUNDLICH, KONTRAST, DUNKELLESBAR, ELEGANTKLAR, SERIFEN, GROSSDRUCK, LEDERLESBAR,
     )
@@ -582,17 +722,20 @@ object Designs {
         WASHI, LANDHAUS, KREIDE, RETRO, NORDISCH, BASAR, KRAEUTER, BAUHAUS, ZEITUNG, KUPFER,
     )
 
-    val alle: List<Design> = klassisch + lesbar
+    val alle: List<Design> = oberflaechen + lesbar + klassisch
 
-    fun nachId(id: String?): Design = alle.firstOrNull { it.id == id } ?: LEDERBUCH
+    fun nachId(id: String?): Design = alle.firstOrNull { it.id == id } ?: STANDARD
 }
 
 /** Das gerade aktive Design. Eine Änderung zeichnet die ganze App neu. */
 object DesignWahl {
-    var aktuell: Design by mutableStateOf(Designs.LEDERBUCH)
+    var aktuell: Design by mutableStateOf(Designs.STANDARD)
 
     /** Schriftgröße, die der Nutzer gewählt hat (gilt für alle Designs). */
     var schriftGroesse: Float by mutableStateOf(1f)
+
+    /** Gerade in den Einstellungen gewechselt: nach dem Neuzeichnen wieder dort landen. */
+    var ausEinstellungen: Boolean = false
 }
 
 /** Wählbare Schriftgrößen in den Einstellungen. */
