@@ -94,7 +94,7 @@ class Design(
     val aufAkzent: Color = Color.White,
     /** Zweite Akzentfarbe moderner Oberflächen. */
     val zweitfarbe: Color = siegelrot,
-    /** Wahrzeichen: Zauberkessel statt Çınarbaum. */
+    /** Wahrzeichen: Zauberbuch statt Çınarbaum, dazu die Kessel-Szene mit Zauberstab. */
     val kessel: Boolean = false,
 )
 
@@ -709,7 +709,7 @@ object Designs {
 
     val ZAUBERBUCH = Design(
         id = "zauberbuch", name = "Zauberbuch",
-        beschreibung = "Samteinband mit Sternbildern, Zauberkessel, Pergament mit Brandrändern",
+        beschreibung = "Samteinband mit aufschlagendem Zauberbuch, Zauberstab am Kessel, Pergament mit Brandrändern",
         dunkel = true,
         lederHell = Color(0xFF4B2A6E), leder = Color(0xFF2C1747), lederDunkel = Color(0xFF170B28),
         pergamentHell = Color(0xFFF7EED8), pergament = Color(0xFFEEDDB9), pergamentRand = Color(0xFFC9A46A),
