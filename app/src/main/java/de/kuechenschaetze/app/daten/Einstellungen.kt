@@ -18,6 +18,11 @@ class Einstellungen(context: Context) {
         get() = enumOder(allgemein.getString("sortierung", null), Sortierung.REZEPT)
         set(wert) = allgemein.edit().putString("sortierung", wert.name).apply()
 
+    /** Gewähltes Aussehen des Buches (Kennung aus ui/Design.kt). */
+    var design: String?
+        get() = allgemein.getString("design", null)
+        set(wert) = allgemein.edit().putString("design", wert).apply()
+
     var fritzAdresse: String
         get() = zugang.getString("adresse", null) ?: "fritz.box"
         set(wert) = zugang.edit().putString("adresse", wert).apply()

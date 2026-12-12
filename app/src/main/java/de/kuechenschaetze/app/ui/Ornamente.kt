@@ -27,9 +27,9 @@ import kotlin.random.Random
 
 /** Goldprägung auf dem Einband: Ziernaht, doppelter Rahmen und verschnörkelte Ecken. */
 @Composable
-fun Goldrahmen(modifier: Modifier = Modifier) {
+fun Goldrahmen(modifier: Modifier = Modifier, d: Design = design) {
     Canvas(modifier) {
-        val gold = goldPinsel(Offset.Zero, Offset(size.width, size.height))
+        val gold = goldPinsel(Offset.Zero, Offset(size.width, size.height), d)
         val schatten = Color.Black.copy(alpha = 0.55f)
         val naht = 7.dp.toPx()
         val aussen = 16.dp.toPx()
@@ -63,8 +63,8 @@ fun Goldrahmen(modifier: Modifier = Modifier) {
         eckeGespiegelt(Offset(size.width - e, size.height - e), -1f, -1f, s, gold, schatten)
 
         // Mittelornamente oben und unten
-        raute(Offset(size.width / 2f, innen), 7.dp.toPx(), gold)
-        raute(Offset(size.width / 2f, size.height - innen), 7.dp.toPx(), gold)
+        raute(Offset(size.width / 2f, innen), 7.dp.toPx(), gold, d.leder)
+        raute(Offset(size.width / 2f, size.height - innen), 7.dp.toPx(), gold, d.leder)
     }
 }
 
@@ -108,7 +108,7 @@ private fun eckPfad(s: Float) = Path().apply {
     quadraticTo(s * 0.1f, s * 0.38f, 0f, 0f)
 }
 
-private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush) {
+private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush, grund: Color) {
     val pfad = Path().apply {
         moveTo(mitte.x, mitte.y - r)
         lineTo(mitte.x + r, mitte.y)
@@ -116,7 +116,7 @@ private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush) {
         lineTo(mitte.x - r, mitte.y)
         close()
     }
-    drawPath(pfad, Leder)
+    drawPath(pfad, grund)
     drawPath(pfad, pinsel, style = Stroke(1.5.dp.toPx()))
     drawCircle(pinsel, r * 0.3f, mitte)
 }
@@ -124,6 +124,10 @@ private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush) {
 /** Verzierte Trennlinie für Buchseiten. */
 @Composable
 fun OrnamentTrenner(modifier: Modifier = Modifier, farbe: Color = Tinte) {
+    if (!design.ornamente) {
+        SchlichterTrenner(modifier, farbe)
+        return
+    }
     Canvas(modifier.fillMaxWidth().height(22.dp)) {
         val cy = size.height / 2f
         val cx = size.width / 2f
@@ -162,6 +166,18 @@ fun OrnamentTrenner(modifier: Modifier = Modifier, farbe: Color = Tinte) {
     }
 }
 
+/** Schlichte Trennlinie für Designs ohne Schnörkel. */
+@Composable
+private fun SchlichterTrenner(modifier: Modifier, farbe: Color) {
+    Canvas(modifier.fillMaxWidth().height(22.dp)) {
+        val cy = size.height / 2f
+        val cx = size.width / 2f
+        val halb = size.width * 0.28f
+        drawLine(farbe.copy(alpha = farbe.alpha * 0.45f), Offset(cx - halb, cy), Offset(cx + halb, cy), 1.dp.toPx())
+        drawCircle(Siegelrot, 3.dp.toPx(), Offset(cx, cy))
+    }
+}
+
 /** Ein Platanenblatt (fünf Lappen), Radius 1, Spitze nach oben. */
 private val platanenBlatt: Path = Path().apply {
     val schritte = 72
@@ -185,7 +201,7 @@ private class Blatt(val pos: Offset, val winkel: Float, val groesse: Float, val 
 fun CinarBaum(
     modifier: Modifier = Modifier,
     farben: List<Color> = listOf(GoldDunkel, Gold, GoldHell),
-    schattenFarbe: Color = Color.Black.copy(alpha = 0.45f),
+    schattenFarbe: Color = praegeschatten(0.45f),
 ) {
     Spacer(
         modifier.drawWithCache {
