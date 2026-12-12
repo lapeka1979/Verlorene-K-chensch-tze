@@ -78,6 +78,8 @@ class Design(
     val schriftenHinweis: String,
     /** Metallischer Glanzverlauf in Titeln und Rahmen. */
     val glanz: Boolean = ornamente,
+    /** Grundvergrößerung aller Schriften in diesem Design (1 = normal). */
+    val schriftFaktor: Float = 1f,
 )
 
 private object Schriftarten {
@@ -155,6 +157,31 @@ private object Schriftarten {
         Font(R.font.jost_500, FontWeight.Bold),
         Font(R.font.jost_400_italic, FontWeight.Normal, FontStyle.Italic),
     )
+    /** Lesbare Schrift ohne schräge Kursive: das Kursiv-Feld zeigt dieselbe aufrechte Schrift. */
+    private fun aufrecht(normal: Int, fett: Int) = FontFamily(
+        Font(normal, FontWeight.Normal),
+        Font(normal, FontWeight.Normal, FontStyle.Italic),
+        Font(fett, FontWeight.Bold),
+        Font(fett, FontWeight.Bold, FontStyle.Italic),
+    )
+    val atkinson = aufrecht(R.font.atkinson_next_400, R.font.atkinson_next_700)
+    val atkinsonFett = aufrecht(R.font.atkinson_next_700, R.font.atkinson_next_700)
+    val sourceSerif = aufrecht(R.font.source_serif_4_400, R.font.source_serif_4_700)
+    val sourceSerifFett = aufrecht(R.font.source_serif_4_700, R.font.source_serif_4_700)
+    val literata = aufrecht(R.font.literata_400, R.font.literata_700)
+    val literataFett = aufrecht(R.font.literata_700, R.font.literata_700)
+    val lexend = aufrecht(R.font.lexend_400, R.font.lexend_600)
+    val lexendFett = aufrecht(R.font.lexend_600, R.font.lexend_600)
+    val interLesbar = aufrecht(R.font.inter_400, R.font.inter_800)
+    val interFett = aufrecht(R.font.inter_800, R.font.inter_800)
+    val loraFett = aufrecht(R.font.lora_700, R.font.lora_700)
+    val sourceSans = aufrecht(R.font.source_sans_3_400, R.font.source_sans_3_700)
+    val sourceSansFett = aufrecht(R.font.source_sans_3_700, R.font.source_sans_3_700)
+    val merriweather = aufrecht(R.font.merriweather_400, R.font.merriweather_900)
+    val merriweatherFett = aufrecht(R.font.merriweather_900, R.font.merriweather_900)
+    val baskerville = aufrecht(R.font.libre_baskerville_400, R.font.libre_baskerville_700)
+    val baskervilleFett = aufrecht(R.font.libre_baskerville_700, R.font.libre_baskerville_700)
+
     val kalam = FontFamily(
         Font(R.font.kalam_400, FontWeight.Normal),
         Font(R.font.kalam_700, FontWeight.Bold),
@@ -393,10 +420,169 @@ object Designs {
         oeffnenText = "ÖFFNEN", schriftenHinweis = "Bodoni Moda & Jost",
     )
 
-    val alle: List<Design> = listOf(
+    val KLAR = Design(
+        id = "klar", name = "Klar & Groß",
+        beschreibung = "Atkinson Hyperlegible: unverwechselbare Buchstaben",
+        dunkel = false,
+        lederHell = Color(0xFFFFFDF8), leder = Color(0xFFFAF7F0), lederDunkel = Color(0xFFE3DCCF),
+        pergamentHell = Color(0xFFFFFDF8), pergament = Color(0xFFFAF7F0), pergamentRand = Color(0xFFE3DCCF),
+        tinte = Color(0xFF1F1A14), tinteHell = Color(0xFF5B5247),
+        gold = Color(0xFF1F1A14), goldHell = Color(0xFF9B2C1F), goldMatt = Color(0xFF5B5247), goldDunkel = Color(0xFF9B2C1F),
+        siegelrot = Color(0xFF9B2C1F), kerzenschein = Color(0xFF9B2C1F),
+        titelSchrift = Schriftarten.atkinsonFett, kapitelSchrift = Schriftarten.atkinsonFett, buchSchrift = Schriftarten.atkinson,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Atkinson Hyperlegible Next",
+    )
+
+    val BUCHSCHRIFT = Design(
+        id = "buchschrift", name = "Ruhige Buchschrift",
+        beschreibung = "Source Serif: nach Buch, aber klar",
+        dunkel = false,
+        lederHell = Color(0xFFFFFFFF), leder = Color(0xFFFFFDF8), lederDunkel = Color(0xFFEBE5DA),
+        pergamentHell = Color(0xFFFFFFFF), pergament = Color(0xFFFFFDF8), pergamentRand = Color(0xFFEBE5DA),
+        tinte = Color(0xFF22201C), tinteHell = Color(0xFF5E5850),
+        gold = Color(0xFF22201C), goldHell = Color(0xFF8A2323), goldMatt = Color(0xFF5E5850), goldDunkel = Color(0xFF8A2323),
+        siegelrot = Color(0xFF8A2323), kerzenschein = Color(0xFF8A2323),
+        titelSchrift = Schriftarten.sourceSerifFett, kapitelSchrift = Schriftarten.sourceSerifFett, buchSchrift = Schriftarten.sourceSerif,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Source Serif 4",
+    )
+
+    val BILDSCHIRMBUCH = Design(
+        id = "bildschirmbuch", name = "Bildschirm-Buch",
+        beschreibung = "Literata auf glattem Pergament",
+        dunkel = false,
+        lederHell = Color(0xFFFBF6E8), leder = Color(0xFFF7F0DE), lederDunkel = Color(0xFFE2D6BB),
+        pergamentHell = Color(0xFFFBF6E8), pergament = Color(0xFFF7F0DE), pergamentRand = Color(0xFFE2D6BB),
+        tinte = Color(0xFF2B2116), tinteHell = Color(0xFF65563F),
+        gold = Color(0xFF2B2116), goldHell = Color(0xFF8A2323), goldMatt = Color(0xFF65563F), goldDunkel = Color(0xFF8A2323),
+        siegelrot = Color(0xFF8A2323), kerzenschein = Color(0xFF8A2323),
+        titelSchrift = Schriftarten.literataFett, kapitelSchrift = Schriftarten.literataFett, buchSchrift = Schriftarten.literata,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Literata",
+    )
+
+    val FREUNDLICH = Design(
+        id = "freundlich", name = "Leicht & freundlich",
+        beschreibung = "Lexend mit viel Luft zwischen den Zeilen",
+        dunkel = false,
+        lederHell = Color(0xFFFFFFFF), leder = Color(0xFFF8F8F5), lederDunkel = Color(0xFFE2E6E3),
+        pergamentHell = Color(0xFFFFFFFF), pergament = Color(0xFFF8F8F5), pergamentRand = Color(0xFFE2E6E3),
+        tinte = Color(0xFF1E2A2A), tinteHell = Color(0xFF5A6666),
+        gold = Color(0xFF1E2A2A), goldHell = Color(0xFF2F7D6D), goldMatt = Color(0xFF5A6666), goldDunkel = Color(0xFF2F7D6D),
+        siegelrot = Color(0xFF2F7D6D), kerzenschein = Color(0xFF2F7D6D),
+        titelSchrift = Schriftarten.lexendFett, kapitelSchrift = Schriftarten.lexendFett, buchSchrift = Schriftarten.lexend,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Lexend",
+    )
+
+    val KONTRAST = Design(
+        id = "kontrast", name = "Maximaler Kontrast",
+        beschreibung = "Schwarz auf Weiß, klare Groteskschrift",
+        dunkel = false,
+        lederHell = Color(0xFFFFFFFF), leder = Color(0xFFFFFFFF), lederDunkel = Color(0xFFD9D9D9),
+        pergamentHell = Color(0xFFFFFFFF), pergament = Color(0xFFFFFFFF), pergamentRand = Color(0xFFD9D9D9),
+        tinte = Color(0xFF000000), tinteHell = Color(0xFF3D3D3D),
+        gold = Color(0xFF000000), goldHell = Color(0xFF000000), goldMatt = Color(0xFF3D3D3D), goldDunkel = Color(0xFF000000),
+        siegelrot = Color(0xFF000000), kerzenschein = Color(0xFF000000),
+        titelSchrift = Schriftarten.interFett, kapitelSchrift = Schriftarten.interFett, buchSchrift = Schriftarten.interLesbar,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Inter",
+    )
+
+    val DUNKELLESBAR = Design(
+        id = "dunkellesbar", name = "Dunkel & lesbar",
+        beschreibung = "Dunkler Modus für abends, cremeweiße Schrift",
+        dunkel = true,
+        lederHell = Color(0xFF262724), leder = Color(0xFF1E1F1C), lederDunkel = Color(0xFF161714),
+        pergamentHell = Color(0xFF22231F), pergament = Color(0xFF1E1F1C), pergamentRand = Color(0xFF3A3B37),
+        tinte = Color(0xFFF2EDE3), tinteHell = Color(0xFFB8B2A6),
+        gold = Color(0xFFF2EDE3), goldHell = Color(0xFFE0A84F), goldMatt = Color(0xFFB8B2A6), goldDunkel = Color(0xFFE0A84F),
+        siegelrot = Color(0xFFE0A84F), kerzenschein = Color(0xFFE0A84F),
+        titelSchrift = Schriftarten.atkinsonFett, kapitelSchrift = Schriftarten.atkinsonFett, buchSchrift = Schriftarten.atkinson,
+        deckel = DeckelStil.NACHT, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Atkinson Hyperlegible Next",
+    )
+
+    val ELEGANTKLAR = Design(
+        id = "elegantklar", name = "Elegant & klar",
+        beschreibung = "Lora für Überschriften, Source Sans für Text",
+        dunkel = false,
+        lederHell = Color(0xFFFFFDF9), leder = Color(0xFFFBF8F3), lederDunkel = Color(0xFFE8E1D6),
+        pergamentHell = Color(0xFFFFFDF9), pergament = Color(0xFFFBF8F3), pergamentRand = Color(0xFFE8E1D6),
+        tinte = Color(0xFF24201B), tinteHell = Color(0xFF635A4F),
+        gold = Color(0xFF24201B), goldHell = Color(0xFF7A4B2A), goldMatt = Color(0xFF635A4F), goldDunkel = Color(0xFF7A4B2A),
+        siegelrot = Color(0xFF7A4B2A), kerzenschein = Color(0xFF7A4B2A),
+        titelSchrift = Schriftarten.loraFett, kapitelSchrift = Schriftarten.loraFett, buchSchrift = Schriftarten.sourceSans,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Lora & Source Sans 3",
+    )
+
+    val SERIFEN = Design(
+        id = "serifen", name = "Kräftige Serifen",
+        beschreibung = "Merriweather, solide und klassisch",
+        dunkel = false,
+        lederHell = Color(0xFFFFFEFA), leder = Color(0xFFFDFAF4), lederDunkel = Color(0xFFE9E2D6),
+        pergamentHell = Color(0xFFFFFEFA), pergament = Color(0xFFFDFAF4), pergamentRand = Color(0xFFE9E2D6),
+        tinte = Color(0xFF211C16), tinteHell = Color(0xFF5C544A),
+        gold = Color(0xFF211C16), goldHell = Color(0xFF8A2323), goldMatt = Color(0xFF5C544A), goldDunkel = Color(0xFF8A2323),
+        siegelrot = Color(0xFF8A2323), kerzenschein = Color(0xFF8A2323),
+        titelSchrift = Schriftarten.merriweatherFett, kapitelSchrift = Schriftarten.merriweatherFett, buchSchrift = Schriftarten.merriweather,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.05f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Merriweather",
+    )
+
+    val GROSSDRUCK = Design(
+        id = "grossdruck", name = "Großdruck",
+        beschreibung = "Alles deutlich größer, große Knöpfe",
+        dunkel = false,
+        lederHell = Color(0xFFFFFDF7), leder = Color(0xFFFFFAF0), lederDunkel = Color(0xFFE6DCC8),
+        pergamentHell = Color(0xFFFFFDF7), pergament = Color(0xFFFFFAF0), pergamentRand = Color(0xFFE6DCC8),
+        tinte = Color(0xFF14110C), tinteHell = Color(0xFF4A4237),
+        gold = Color(0xFF14110C), goldHell = Color(0xFF9B2C1F), goldMatt = Color(0xFF4A4237), goldDunkel = Color(0xFF9B2C1F),
+        siegelrot = Color(0xFF9B2C1F), kerzenschein = Color(0xFF9B2C1F),
+        titelSchrift = Schriftarten.atkinsonFett, kapitelSchrift = Schriftarten.atkinsonFett, buchSchrift = Schriftarten.atkinson,
+        deckel = DeckelStil.PAPIER, seite = SeitenStil.FLACH,
+        schriftFaktor = 1.35f,
+        oeffnenText = "Öffnen", schriftenHinweis = "Atkinson Hyperlegible Next",
+    )
+
+    val LEDERLESBAR = Design(
+        id = "lederlesbar", name = "Lederbuch, aber lesbar",
+        beschreibung = "Leder und Gold bleiben, Schrift und Pergament werden ruhig und klar",
+        dunkel = true,
+        lederHell = Color(0xFF6E3A21), leder = Color(0xFF4A2414), lederDunkel = Color(0xFF3A1D10),
+        pergamentHell = Color(0xFFF9F1DC), pergament = Color(0xFFF6ECD2), pergamentRand = Color(0xFFDCC9A0),
+        tinte = Color(0xFF20150C), tinteHell = Color(0xFF5A4530),
+        gold = Color(0xFFD4AF37), goldHell = Color(0xFFF7E7A1), goldMatt = Color(0xFFD9BE7A), goldDunkel = Color(0xFF7E5E1C),
+        siegelrot = Color(0xFF8A2323), kerzenschein = Color(0xFFFFB35C),
+        schatten = Color.Black,
+        titelSchrift = Schriftarten.baskervilleFett, kapitelSchrift = Schriftarten.baskervilleFett, buchSchrift = Schriftarten.baskerville,
+        deckel = DeckelStil.LEDER, seite = SeitenStil.FLACH,
+        ornamente = true, kerze = true, falz = true, randlinie = true,
+        schriftFaktor = 1.1f,
+        oeffnenText = "Zum Öffnen berühren", schriftenHinweis = "Libre Baskerville",
+    )
+
+    /** Besonders gut lesbare Designs (große, klare Schrift, ruhiger Hintergrund). */
+    val lesbar: List<Design> = listOf(
+        KLAR, BUCHSCHRIFT, BILDSCHIRMBUCH, FREUNDLICH, KONTRAST, DUNKELLESBAR, ELEGANTKLAR, SERIFEN, GROSSDRUCK, LEDERLESBAR,
+    )
+
+    val klassisch: List<Design> = listOf(
         LEDERBUCH, ANATOLISCH, KOCHBUCH, KARTEN, NACHTGOLD,
         WASHI, LANDHAUS, KREIDE, RETRO, NORDISCH, BASAR, KRAEUTER, BAUHAUS, ZEITUNG, KUPFER,
     )
+
+    val alle: List<Design> = klassisch + lesbar
 
     fun nachId(id: String?): Design = alle.firstOrNull { it.id == id } ?: LEDERBUCH
 }
@@ -404,7 +590,13 @@ object Designs {
 /** Das gerade aktive Design. Eine Änderung zeichnet die ganze App neu. */
 object DesignWahl {
     var aktuell: Design by mutableStateOf(Designs.LEDERBUCH)
+
+    /** Schriftgröße, die der Nutzer gewählt hat (gilt für alle Designs). */
+    var schriftGroesse: Float by mutableStateOf(1f)
 }
+
+/** Wählbare Schriftgrößen in den Einstellungen. */
+val SCHRIFTGROESSEN: List<Pair<String, Float>> = listOf("Normal" to 1f, "Groß" to 1.2f, "Sehr groß" to 1.4f)
 
 /** Kurzform für das aktive Design. */
 val design: Design get() = DesignWahl.aktuell

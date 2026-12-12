@@ -43,6 +43,23 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
         ZurueckKnopf("‹  INHALT", onZurueck)
         KapitelKopf("Kapitel ${Kapitel.EINSTELLUNGEN.roemisch}", "Einstellungen")
 
+        Abschnitt("Schriftgröße")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SCHRIFTGROESSEN.forEach { (name, faktor) ->
+                AuswahlChip(name, DesignWahl.schriftGroesse == faktor) {
+                    Einstellungen(context).schriftgroesse = faktor
+                    DesignWahl.schriftGroesse = faktor
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "250 g Mehl · 3 Eier · 200 ml Milch",
+            style = fliesstext,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(24.dp))
+
         Abschnitt("Design")
         Text(
             "Jede Karte zeigt Einband und Inhaltsseite des Designs. Antippen, und das ganze Buch sieht sofort so aus. Deine Rezepte bleiben dabei unverändert.",
@@ -51,7 +68,29 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
 
-        Designs.alle.forEach { d ->
+        Text(
+            "Besonders gut lesbar",
+            style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        )
+        Designs.lesbar.forEach { d ->
+            DesignKarte(
+                d = d,
+                gewaehlt = d.id == design.id,
+                onClick = {
+                    Einstellungen(context).design = d.id
+                    DesignWahl.aktuell = d
+                },
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Weitere Designs",
+            style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        )
+        Designs.klassisch.forEach { d ->
             DesignKarte(
                 d = d,
                 gewaehlt = d.id == design.id,

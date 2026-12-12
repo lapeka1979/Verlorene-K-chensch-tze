@@ -23,6 +23,11 @@ class Einstellungen(context: Context) {
         get() = allgemein.getString("design", null)
         set(wert) = allgemein.edit().putString("design", wert).apply()
 
+    /** Schriftgröße als Faktor (1 = normal). */
+    var schriftgroesse: Float
+        get() = allgemein.getFloat("schriftgroesse", 1f)
+        set(wert) = allgemein.edit().putFloat("schriftgroesse", wert).apply()
+
     var fritzAdresse: String
         get() = zugang.getString("adresse", null) ?: "fritz.box"
         set(wert) = zugang.edit().putString("adresse", wert).apply()
