@@ -83,6 +83,13 @@ dependencies {
     // Texterkennung für Rezeptfotos: Modell steckt in der App, läuft offline, ohne Google-Konto/Play-Dienste
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
+    // Eingebaute Kamera mit Live-Sucher (Scanner-Ansicht), läuft ohne Google-Dienste
+    val camerax = "1.4.2"
+    implementation("androidx.camera:camera-core:$camerax")
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
+
     testImplementation("junit:junit:4.13.2")
     // echte JSON-Umsetzung für Tests auf dem PC (Android liefert sie erst auf dem Gerät)
     testImplementation("org.json:json:20240303")

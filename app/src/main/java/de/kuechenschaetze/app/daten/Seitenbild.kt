@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
 object Seitenbild {
 
     /** Lädt ein Foto verkleinert (längste Kante höchstens [maxKante]) und richtig gedreht. */
-    fun laden(context: Context, uri: Uri, maxKante: Int = 3000): Bitmap? = runCatching {
+    fun laden(context: Context, uri: Uri, maxKante: Int = 2400): Bitmap? = runCatching {
         val aufloeser = context.contentResolver
         val masse = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         aufloeser.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, masse) } ?: return null
@@ -54,7 +54,7 @@ object Seitenbild {
         Bitmap.createBitmap(roh, 0, 0, roh.width, roh.height, m, true).also { if (it != roh) roh.recycle() }
     }.getOrNull()
 
-    fun laden(context: Context, datei: File, maxKante: Int = 3000): Bitmap? = laden(context, Uri.fromFile(datei), maxKante)
+    fun laden(context: Context, datei: File, maxKante: Int = 2400): Bitmap? = laden(context, Uri.fromFile(datei), maxKante)
 
     /**
      * Sucht die vier Ecken der Papierseite (hell vor dunklerem Hintergrund).
@@ -62,7 +62,6 @@ object Seitenbild {
      * Findet sich keine klare Seite, umfasst das Ergebnis das ganze Bild.
      */
     fun eckenFinden(bild: Bitmap): FloatArray {
-        val ganz = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
         val faktor = 320f / max(bild.width, bild.height)
         val w = max(8, (bild.width * faktor).roundToInt())
         val h = max(8, (bild.height * faktor).roundToInt())
@@ -70,7 +69,17 @@ object Seitenbild {
         val pixel = IntArray(w * h)
         klein.getPixels(pixel, 0, w, 0, 0, w, h)
         if (klein != bild) klein.recycle()
-        val grau = IntArray(w * h) { helligkeit(pixel[it]) }
+        return eckenAusGrau(IntArray(w * h) { helligkeit(pixel[it]) }, w, h) ?: GANZ.copyOf()
+    }
+
+    /** Das ganze Bild als „Seite“. */
+    val GANZ = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
+
+    /**
+     * Wie [eckenFinden], aber auf Graustufen (0..255, Zeile für Zeile) – so kann auch das
+     * Live-Bild der Kamera geprüft werden. Null, wenn keine klare Seite zu sehen ist.
+     */
+    fun eckenAusGrau(grau: IntArray, w: Int, h: Int): FloatArray? {
 
         // Schwelle nach Otsu: trennt helles Papier vom Hintergrund
         val histogramm = IntArray(256)
@@ -107,7 +116,7 @@ object Seitenbild {
             naechste++
         }
         val anteil = besteGroesse.toFloat() / (w * h)
-        if (anteil < 0.15f || anteil > 0.96f) return ganz
+        if (anteil < 0.15f || anteil > 0.96f) return null
 
         // Ecken: kleinste/größte Summe bzw. Differenz der Koordinaten
         var tl = Int.MAX_VALUE; var tlP = 0
@@ -160,7 +169,7 @@ object Seitenbild {
     }
 
     /** Zieht die Seite innerhalb der vier Ecken (0..1, siehe [eckenFinden]) zu einem geraden Rechteck. */
-    fun entzerren(bild: Bitmap, ecken: FloatArray, maxKante: Int = 3000): Bitmap {
+    fun entzerren(bild: Bitmap, ecken: FloatArray, maxKante: Int = 2400): Bitmap {
         val p = FloatArray(8) { if (it % 2 == 0) ecken[it] * bild.width else ecken[it] * bild.height }
         fun abstand(a: Int, b: Int) = hypot(p[2 * a] - p[2 * b], p[2 * a + 1] - p[2 * b + 1])
         var breite = max(abstand(0, 1), abstand(3, 2))
@@ -194,7 +203,7 @@ object Seitenbild {
      * Graustufen mit ausgeglichenem Hintergrund: Schatten, Falten und vergilbtes Papier werden
      * weiß, die Schrift kräftig dunkel. Nur für die Texterkennung, nicht zum Aufbewahren.
      */
-    fun aufhellen(bild: Bitmap, maxKante: Int = 2400): Bitmap {
+    fun aufhellen(bild: Bitmap, maxKante: Int = 2000): Bitmap {
         val faktor = min(1f, maxKante.toFloat() / max(bild.width, bild.height))
         val w = max(1, (bild.width * faktor).roundToInt())
         val h = max(1, (bild.height * faktor).roundToInt())
@@ -240,6 +249,17 @@ object Seitenbild {
         }
         grau.setPixels(pixel, 0, w, 0, 0, w, h)
         return grau
+    }
+
+    /** Verkleinert ein Bild (z. B. von der eingebauten Kamera) und dreht es aufrecht. */
+    fun aufrecht(bild: Bitmap, drehung: Int, maxKante: Int = 2400): Bitmap {
+        val faktor = min(1f, maxKante.toFloat() / max(bild.width, bild.height))
+        if (drehung % 360 == 0 && faktor >= 1f) return bild
+        val m = Matrix().apply {
+            postScale(faktor, faktor)
+            postRotate(drehung.toFloat())
+        }
+        return Bitmap.createBitmap(bild, 0, 0, bild.width, bild.height, m, true).also { if (it != bild) bild.recycle() }
     }
 
     /** Speichert als JPEG (verkleinert auf höchstens [maxKante]). */

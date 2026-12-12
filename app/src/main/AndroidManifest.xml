@@ -2,8 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Einzige Berechtigung: Netzwerk, nur für den Abgleich mit der FRITZ!Box im Heimnetz (auf Knopfdruck). -->
+    <!-- Netzwerk nur für den Abgleich mit der FRITZ!Box im Heimnetz (auf Knopfdruck). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Kamera nur für „Foto aufnehmen“ beim Rezept-Erfassen; wird erst beim ersten Foto erfragt. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="true"

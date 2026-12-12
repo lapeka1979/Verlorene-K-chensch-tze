@@ -1,6 +1,8 @@
 package de.kuechenschaetze.app.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.net.Uri
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
+import androidx.core.content.ContextCompat
 import de.kuechenschaetze.app.daten.BildSpeicher
 import de.kuechenschaetze.app.daten.KorrekturSpeicher
 import de.kuechenschaetze.app.daten.LeseZeile
@@ -168,7 +171,28 @@ private suspend fun seiteLesen(
     gelernt: Map<String, String>,
     eckenFragen: (suspend (Bitmap, FloatArray) -> FloatArray?)?,
 ): ErfassteSeite? {
-    val bild = withContext(Dispatchers.IO) { Seitenbild.laden(context, uri) } ?: error("Bild nicht lesbar")
+    val bild = withContext(Dispatchers.IO) { Seitenbild.laden(context, uri) }
+        ?: throw LeseFehler("Das Bild ließ sich nicht öffnen")
+    return seiteAusBild(bild, zustand, gelernt, eckenFragen)
+}
+
+/** Fehler mit verständlichem Grund für die Meldung. */
+class LeseFehler(grund: String) : Exception(grund)
+
+/** Verständlicher Grund für eine Fehlermeldung. */
+internal fun fehlerGrund(t: Throwable): String = when (t) {
+    is LeseFehler -> t.message.orEmpty()
+    is OutOfMemoryError -> "zu wenig Speicher"
+    else -> "${t.javaClass.simpleName}: ${t.message.orEmpty().take(80)}"
+}
+
+/** Wie [seiteLesen], aber für ein schon geladenes Bild (z. B. von der eingebauten Kamera). */
+private suspend fun seiteAusBild(
+    bild: Bitmap,
+    zustand: ErfassenZustand,
+    gelernt: Map<String, String>,
+    eckenFragen: (suspend (Bitmap, FloatArray) -> FloatArray?)?,
+): ErfassteSeite? {
     val vorschlag = withContext(Dispatchers.Default) { Seitenbild.eckenFinden(bild) }
     val ecken = if (eckenFragen != null) eckenFragen(bild, vorschlag) ?: return null else vorschlag
     return withContext(Dispatchers.Default) {
@@ -179,7 +203,11 @@ private suspend fun seiteLesen(
         val hell = Seitenbild.aufhellen(gerade)
         gerade.recycle()
         try {
-            val ergebnis = Texterkennung.lesen(hell)
+            val ergebnis = try {
+                Texterkennung.lesen(hell)
+            } catch (e: Exception) {
+                throw LeseFehler("Die Texterkennung ist fehlgeschlagen (${e.javaClass.simpleName}: ${e.message.orEmpty().take(60)})")
+            }
             ErfassteSeite(datei, korrekturenAnwenden(ergebnis.text, gelernt), ergebnis.zeilen, ergebnis.unsicher)
         } finally {
             hell.recycle()
@@ -297,6 +325,18 @@ fun RezeptErfassen(
         return antwort.await().also { eckenAnfrage = null }
     }
 
+    fun seiteUebernehmen(ergebnis: Result<ErfassteSeite?>) {
+        ergebnis
+            .onSuccess { seite ->
+                if (seite != null) {
+                    zustand.seiten += seite
+                    if (seite.text.isBlank()) meldung(context, "Auf dem Foto wurde kein Text gefunden.")
+                    zustand.textAnhaengen(seite.text)
+                }
+            }
+            .onFailure { meldung(context, "Das Foto ließ sich nicht lesen: ${fehlerGrund(it)}") }
+    }
+
     /** Liest Fotos nacheinander als Seiten eines Rezepts. */
     fun fotosLesen(uris: List<Uri>, nachher: () -> Unit = {}) {
         if (uris.isEmpty()) return
@@ -305,19 +345,29 @@ fun RezeptErfassen(
         scope.launch {
             val gelernt = korrekturen.alle()
             uris.forEach { uri ->
-                runCatching { seiteLesen(context, uri, zustand, gelernt) { b, v -> eckenFragen(b, v) } }
-                    .onSuccess { seite ->
-                        if (seite != null) {
-                            zustand.seiten += seite
-                            if (seite.text.isBlank()) meldung(context, "Auf dem Foto wurde kein Text gefunden.")
-                            zustand.textAnhaengen(seite.text)
-                        }
-                    }
-                    .onFailure { meldung(context, "Ein Foto ließ sich nicht lesen.") }
+                seiteUebernehmen(runCatching { seiteLesen(context, uri, zustand, gelernt) { b, v -> eckenFragen(b, v) } })
             }
             nachher()
             liest = false
         }
+    }
+
+    /** Foto der eingebauten Kamera lesen. */
+    fun kamerabildLesen(bild: Bitmap) {
+        liest = true
+        zustand.hinweis = null
+        scope.launch {
+            seiteUebernehmen(runCatching { seiteAusBild(bild, zustand, korrekturen.alle()) { b, v -> eckenFragen(b, v) } })
+            liest = false
+        }
+    }
+
+    var kameraOffen by remember { mutableStateOf(false) }
+    // Kamera-App des Systems als Ausweg (wird weiter unten belegt; bewusst kein State)
+    val systemKameraStarten = remember { arrayOf<() -> Unit>({}) }
+    fun systemKamera() = systemKameraStarten[0]()
+    val kameraErlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { erlaubt ->
+        if (erlaubt) kameraOffen = true else systemKamera()
     }
 
     val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris ->
@@ -334,7 +384,21 @@ fun RezeptErfassen(
     val kamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val datei = kameraDatei
         kameraDatei = null
-        if (ok && datei != null && datei.length() > 0) fotosLesen(listOf(Uri.fromFile(datei))) { datei.delete() }
+        when {
+            datei == null -> Unit
+            ok && datei.length() > 0 -> fotosLesen(listOf(Uri.fromFile(datei))) { datei.delete() }
+            ok -> meldung(context, "Die Kamera-App hat kein Foto geliefert.")
+        }
+    }
+    systemKameraStarten[0] = {
+        val datei = bilder.neueEntwurfDatei()
+        kameraDatei = datei
+        try {
+            kamera.launch(dateiUri(context, datei))
+        } catch (e: Exception) {
+            kameraDatei = null
+            meldung(context, "Keine Kamera-App gefunden.")
+        }
     }
 
     // Stapel: jedes Foto ist ein eigenes Rezept, ohne Nachfragen nacheinander
@@ -393,14 +457,9 @@ fun RezeptErfassen(
         ) {
             PergamentKnopf("FOTO AUFNEHMEN", {
                 if (liest) return@PergamentKnopf
-                val datei = bilder.neueEntwurfDatei()
-                kameraDatei = datei
-                try {
-                    kamera.launch(dateiUri(context, datei))
-                } catch (e: Exception) {
-                    kameraDatei = null
-                    meldung(context, "Keine Kamera-App gefunden.")
-                }
+                val erlaubt = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                if (erlaubt) kameraOffen = true else kameraErlaubnis.launch(Manifest.permission.CAMERA)
             }, betont = true)
             PergamentKnopf("AUS DER GALERIE", {
                 if (!liest) galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -583,6 +642,21 @@ fun RezeptErfassen(
             }
         }
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (kameraOffen) {
+        ScannerKamera(
+            onFoto = {
+                kameraOffen = false
+                kamerabildLesen(it)
+            },
+            onFehler = {
+                kameraOffen = false
+                meldung(context, "$it Ich öffne stattdessen die Kamera-App.")
+                systemKamera()
+            },
+            onAbbrechen = { kameraOffen = false },
+        )
     }
 
     eckenAnfrage?.let { a ->
