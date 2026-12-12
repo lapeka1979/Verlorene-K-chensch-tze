@@ -27,9 +27,9 @@ import kotlin.random.Random
 
 /** Goldprägung auf dem Einband: Ziernaht, doppelter Rahmen und verschnörkelte Ecken. */
 @Composable
-fun Goldrahmen(modifier: Modifier = Modifier) {
+fun Goldrahmen(modifier: Modifier = Modifier, d: Design = design) {
     Canvas(modifier) {
-        val gold = goldPinsel(Offset.Zero, Offset(size.width, size.height))
+        val gold = goldPinsel(Offset.Zero, Offset(size.width, size.height), d)
         val schatten = Color.Black.copy(alpha = 0.55f)
         val naht = 7.dp.toPx()
         val aussen = 16.dp.toPx()
@@ -63,8 +63,8 @@ fun Goldrahmen(modifier: Modifier = Modifier) {
         eckeGespiegelt(Offset(size.width - e, size.height - e), -1f, -1f, s, gold, schatten)
 
         // Mittelornamente oben und unten
-        raute(Offset(size.width / 2f, innen), 7.dp.toPx(), gold)
-        raute(Offset(size.width / 2f, size.height - innen), 7.dp.toPx(), gold)
+        raute(Offset(size.width / 2f, innen), 7.dp.toPx(), gold, d.leder)
+        raute(Offset(size.width / 2f, size.height - innen), 7.dp.toPx(), gold, d.leder)
     }
 }
 
@@ -108,7 +108,7 @@ private fun eckPfad(s: Float) = Path().apply {
     quadraticTo(s * 0.1f, s * 0.38f, 0f, 0f)
 }
 
-private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush) {
+private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush, grund: Color) {
     val pfad = Path().apply {
         moveTo(mitte.x, mitte.y - r)
         lineTo(mitte.x + r, mitte.y)
@@ -116,7 +116,7 @@ private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush) {
         lineTo(mitte.x - r, mitte.y)
         close()
     }
-    drawPath(pfad, Leder)
+    drawPath(pfad, grund)
     drawPath(pfad, pinsel, style = Stroke(1.5.dp.toPx()))
     drawCircle(pinsel, r * 0.3f, mitte)
 }

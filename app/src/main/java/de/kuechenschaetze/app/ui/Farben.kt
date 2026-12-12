@@ -24,13 +24,13 @@ val Kerzenschein: Color get() = design.kerzenschein
 fun praegeschatten(alpha: Float): Color = design.schatten.copy(alpha = design.schatten.alpha * alpha)
 
 /** Metallisch glänzender Verlauf in der Schmuckfarbe des Designs. */
-fun goldPinsel(start: Offset = Offset.Zero, ende: Offset = Offset.Infinite): Brush =
-    if (design.ornamente) {
+fun goldPinsel(start: Offset = Offset.Zero, ende: Offset = Offset.Infinite, d: Design = design): Brush =
+    if (d.glanz) {
         Brush.linearGradient(
-            colors = listOf(GoldDunkel, Gold, GoldHell, Gold, GoldDunkel),
+            colors = listOf(d.goldDunkel, d.gold, d.goldHell, d.gold, d.goldDunkel),
             start = start,
             end = ende,
         )
     } else {
-        Brush.linearGradient(listOf(Gold, Gold), start, ende)
+        Brush.linearGradient(listOf(d.gold, d.gold), start, ende)
     }
