@@ -149,7 +149,8 @@ private fun BoxScope.Schwebeknopf(text: String?, onClick: () -> Unit, hintergrun
 }
 
 /** Rand für Systemleisten, unten etwas Luft. */
-private val oben = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+private val oben: Modifier
+    @Composable get() = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
 
 // ---------------------------------------------------------------- 1 Küchenhelfer
 
