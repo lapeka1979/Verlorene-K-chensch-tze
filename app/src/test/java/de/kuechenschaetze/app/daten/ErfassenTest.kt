@@ -31,7 +31,7 @@ class ErfassenTest {
         assertEquals(z("250", "g", "Mehl"), zutatZerlegen("Mehl: 250 g"))
         assertEquals(z("100", "g", "Zucker"), zutatZerlegen("Zucker – 100g"))
         assertEquals(z("", "", "7up"), zutatZerlegen("7up"))
-        assertEquals(z("2", "su bardağı", "un"), zutatZerlegen("2 su bardağı un"))
+        assertEquals(z("400", "ml", "un (2 su bardağı)"), zutatZerlegen("2 su bardağı un"))
     }
 
     @Test
@@ -147,5 +147,67 @@ class ErfassenTest {
             val menge = zutatZerlegen(it).menge
             assertTrue("$it → $menge", mengeLesen(menge) != null)
         }
+    }
+
+    @Test
+    fun einheitenWerdenVereinheitlicht() {
+        assertEquals("EL", einheitVereinheitlichen("Esslöffel"))
+        assertEquals("EL", einheitVereinheitlichen(" el. "))
+        assertEquals("TL", einheitVereinheitlichen("Teel."))
+        assertEquals("g", einheitVereinheitlichen("Gramm"))
+        assertEquals("l", einheitVereinheitlichen("Liter"))
+        assertEquals("Msp.", einheitVereinheitlichen("Messerspitze"))
+        assertEquals("Tasse", einheitVereinheitlichen("Tassen"))
+        assertEquals("Pfd.", einheitVereinheitlichen("Pfund"))
+        assertEquals("Schälchen", einheitVereinheitlichen("Schälchen"))
+        assertEquals("", einheitVereinheitlichen("  "))
+    }
+
+    @Test
+    fun pfundWirdZuGramm() {
+        assertEquals(z("500", "g", "Hackfleisch"), zutatZerlegen("1 Pfd. Hackfleisch"))
+        assertEquals(z("250", "g", "Butter"), zutatZerlegen("½ Pfund Butter"))
+    }
+
+    @Test
+    fun tuerkischeMasseUndMengenworte() {
+        assertEquals(z("100", "ml", "süt (½ su bardağı)"), zutatZerlegen("yarım su bardağı süt"))
+        assertEquals(z("1", "EL", "şeker (1 yemek kaşığı)"), zutatZerlegen("1 yemek kaşığı şeker"))
+        assertEquals(z("2", "TL", "tuz (1 tatlı kaşığı)"), zutatZerlegen("1 tatlı kaşığı tuz"))
+        assertEquals(z("3", "Zehe", "sarımsak"), zutatZerlegen("3 diş sarımsak"))
+        assertEquals(z("1", "Prise", "Salz"), zutatZerlegen("eine Prise Salz"))
+        assertEquals(z("½", "Tasse", "Milch"), zutatZerlegen("halbe Tasse Milch"))
+        assertEquals(z("", "", "Ein schnelles Gericht"), zutatZerlegen("Ein schnelles Gericht"))
+    }
+
+    @Test
+    fun findetBackangaben() {
+        assertEquals("180 °C Umluft" to "45 Min.", garangabenFinden("Im vorgeheizten Ofen bei 180°C Umluft ca. 45 Minuten backen."))
+        assertEquals("200 °C Ober-/Unterhitze" to "40–45 Min.", garangabenFinden("Ofen auf 200 Grad Ober-/Unterhitze vorheizen.\nDann 40-45 min backen."))
+        assertEquals("" to "1 Std.", garangabenFinden("Alles 1 Std. köcheln lassen."))
+        assertEquals("" to "", garangabenFinden("Für 4 Personen, 250 g Mehl"))
+        val e = rezeptAusText("Kuchen\nZutaten\n200 g Mehl\nZubereitung\nTeig rühren.\nBei 175 °C 50 Min. backen.")
+        assertEquals("175 °C", e.temperatur)
+        assertEquals("50 Min.", e.garzeit)
+    }
+}
+
+class KorrekturenTest {
+    @Test
+    fun lerntTippfehler() {
+        val vorher = "250 g Mehi\n2 Eler\nTeig rühren und backen."
+        val nachher = "250 g Mehl\n2 Eier\nTeig gut rühren und backen."
+        assertEquals(listOf("Mehi" to "Mehl", "Eler" to "Eier"), korrekturenFinden(vorher, nachher))
+    }
+
+    @Test
+    fun ignoriertUmformulierungen() {
+        assertEquals(emptyList<Pair<String, String>>(), korrekturenFinden("Zucker", "Honig"))
+        assertEquals(emptyList<Pair<String, String>>(), korrekturenFinden("salz", "Salz"))
+    }
+
+    @Test
+    fun wendetGelernteAn() {
+        assertEquals("250 g Mehl, Mehlspeise", korrekturenAnwenden("250 g Mehi, Mehlspeise", mapOf("Mehi" to "Mehl")))
     }
 }

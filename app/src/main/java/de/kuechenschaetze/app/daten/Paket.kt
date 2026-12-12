@@ -103,6 +103,8 @@ object Paket {
                     .put("portionen", r.portionen)
                     .put("zubereitung", r.zubereitung)
                     .put("notiz", r.notiz)
+                    .put("temperatur", r.temperatur)
+                    .put("garzeit", r.garzeit)
                     .put("original", r.istOriginal)
                     .put("erstellt", r.erstellt)
                     .put("geaendert", r.geaendert)
@@ -154,6 +156,9 @@ object Paket {
                     portionen = o.optInt("portionen", 4).coerceIn(1, 99),
                     zubereitung = o.optString("zubereitung"),
                     notiz = o.optString("notiz"),
+                    // fehlen in älteren Dateien → leer
+                    temperatur = o.optString("temperatur"),
+                    garzeit = o.optString("garzeit"),
                     istOriginal = o.optBoolean("original", true),
                     erstellt = o.optLong("erstellt", 0L),
                     geaendert = o.optLong("geaendert", 0L),
@@ -187,6 +192,10 @@ fun fingerabdruck(rezept: Rezept, zutaten: List<Zutat>): String = buildString {
     append(rezept.zubereitung.trim()).append('\u0001')
     append(rezept.notiz.trim()).append('\u0001')
     append(rezept.istOriginal).append('\u0001')
+    // Nur anhängen, wenn vorhanden: ältere Rezepte behalten ihren Fingerabdruck
+    if (rezept.temperatur.isNotBlank() || rezept.garzeit.isNotBlank()) {
+        append(rezept.temperatur.trim()).append('|').append(rezept.garzeit.trim()).append('\u0001')
+    }
     zutaten.sortedBy { it.position }.forEach { z ->
         if (z.istUeberschrift) append("#")
         append(z.menge).append('|').append(z.einheit.trim()).append('|').append(z.name.trim()).append('\u0002')

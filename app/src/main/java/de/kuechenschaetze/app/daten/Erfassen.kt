@@ -21,6 +21,8 @@ data class RezeptEntwurf(
     val zutaten: List<ErkannteZutat> = emptyList(),
     val zubereitung: String = "",
     val notiz: String = "",
+    val temperatur: String = "",
+    val garzeit: String = "",
 )
 
 private enum class Teil { ANFANG, ZUTATEN, ZUBEREITUNG, NOTIZ }
@@ -85,7 +87,15 @@ private val einheiten: Map<String, String> = buildMap {
     alle("Kopf", "kopf")
     alle("Tafel", "tafel", "tafeln")
     alle("Flasche", "flasche", "flaschen")
-    alle("Liter", "liter")
+    alle("Pfd.", "pfd", "pfund", "pf")
+    // Türkisch
+    alle("Stück", "adet")
+    alle("Pck.", "paket")
+    alle("Prise", "tutam")
+    alle("Zehe", "diş")
+    alle("Bund", "demet")
+    alle("l", "litre")
+    alle("EL", "kaşık")
     alle("oz", "oz")
     alle("lb", "lb", "lbs")
 }
@@ -96,8 +106,63 @@ private val einheitenMehrteilig = listOf(
     "gestrichener el", "gestrichener tl", "gehäufter el", "gehäufter tl",
 )
 
+/**
+ * Bringt eine Einheit in die einheitliche Schreibweise, mit der auch der Rechner arbeitet:
+ * „Esslöffel“ → „EL“, „gr.“ → „g“, „Messerspitze“ → „Msp.“, „Pfund“ → „Pfd.“ …
+ * Unbekannte Einheiten bleiben, wie sie sind.
+ */
+fun einheitVereinheitlichen(einheit: String): String {
+    val e = einheit.trim().replace(Regex("\\s+"), " ")
+    if (e.isEmpty()) return ""
+    return einheiten[einheitSchluessel(e)] ?: e
+}
+
+/**
+ * Maße, die der Rechner nicht kennt, in übliche Einheiten umrechnen.
+ * Ein Pfund sind 500 g; türkische Küchenmaße werden zu ml/EL/TL, das Originalmaß bleibt in Klammern stehen.
+ */
+private val umrechnung: Map<String, Triple<Double, String, Boolean>> = mapOf(
+    // Einheit (klein) to (Faktor, neue Einheit, Originalmaß in Klammern behalten)
+    "pfd." to Triple(500.0, "g", false),
+    "su bardağı" to Triple(200.0, "ml", true),
+    "bardak" to Triple(200.0, "ml", true),
+    "çay bardağı" to Triple(100.0, "ml", true),
+    "kahve fincanı" to Triple(70.0, "ml", true),
+    "yemek kaşığı" to Triple(1.0, "EL", true),
+    "tatlı kaşığı" to Triple(2.0, "TL", true),
+    "çay kaşığı" to Triple(1.0, "TL", true),
+)
+
+private fun umrechnen(z: ErkannteZutat): ErkannteZutat {
+    val (faktor, neu, merken) = umrechnung[z.einheit.lowercase()] ?: return z
+    val m = mengeLesen(z.menge) ?: return z
+    val name = if (merken) "${z.name} (${z.menge} ${z.einheit})".trim() else z.name
+    return z.copy(menge = mengeSchreiben(m * faktor), einheit = neu, name = name)
+}
+
+/** Mengen in Worten am Zeilenanfang: „eine Prise“, „halbe Tasse“, „yarım su bardağı“ … */
+private val mengenWorte = listOf(
+    Regex("^(eineinhalb|anderthalb|bir buçuk)\\s+", RegexOption.IGNORE_CASE) to "1½ ",
+    Regex("^(ein halbes|eine halbe|ein halber|einen halben|halbe[nrs]?|yarım)\\s+", RegexOption.IGNORE_CASE) to "½ ",
+    Regex("^(ein viertel|viertel|çeyrek)\\s+", RegexOption.IGNORE_CASE) to "¼ ",
+)
+private val einsWorte = Regex("^(ein|eine|einen|einer|bir)\\s+", RegexOption.IGNORE_CASE)
+
+private fun mengenWorteErsetzen(text: String): String {
+    mengenWorte.forEach { (muster, zahl) -> if (muster.containsMatchIn(text)) return text.replaceFirst(muster, zahl) }
+    // „eine“ nur vor einer Einheit („eine Prise Salz“), damit „Ein schnelles Gericht“ keine Zutat wird
+    einsWorte.find(text)?.let { t ->
+        val rest = text.substring(t.range.last + 1)
+        if (einheitAbtrennen(rest).first.isNotEmpty()) return "1 $rest"
+    }
+    return text
+}
+
 /** Zerlegt eine Zutatenzeile wie „250 g Mehl“, „1/2 TL Salz“, „Mehl: 250g“ oder „Salz und Pfeffer“. */
-fun zutatZerlegen(zeile: String): ErkannteZutat {
+fun zutatZerlegen(zeile: String): ErkannteZutat =
+    umrechnen(zutatRoh(mengenWorteErsetzen(zeile.replace(aufzaehlung, "").trim())))
+
+private fun zutatRoh(zeile: String): ErkannteZutat {
     val text = zeile.replace(aufzaehlung, "").trim().replace(Regex("\\s+"), " ")
     if (text.isEmpty()) return ErkannteZutat(name = "")
 
@@ -159,6 +224,54 @@ private fun istUeberschrift(zeile: String): Boolean {
     val z = zeile.trim()
     if (!z.endsWith(':') || z.length > 40) return false
     return mengeVorne.find(z) == null
+}
+
+private val temperaturMuster = Regex("(\\d{2,3})\\s*(°\\s*[CF]?|grad(?!\\p{L})|derece(?!\\p{L}))", RegexOption.IGNORE_CASE)
+private val heizartMuster = Regex(
+    "umluft|heißluft|heissluft|ober-?\\s*(?:und|/|&)\\s*unterhitze|o/u-?hitze|o/u|grill|turbo|alt[ -]üst",
+    RegexOption.IGNORE_CASE,
+)
+private val zeitMuster = Regex(
+    "(\\d{1,3}(?:[.,]\\d)?)(?:\\s*[-–]\\s*(\\d{1,3}))?\\s*" +
+        "(minuten|minute|minutes|mins?\\.?|stunden|stunde|std\\.?|h|dakika|dk\\.?|saat)(?!\\p{L})",
+    RegexOption.IGNORE_CASE,
+)
+private val garWorte = Regex("back|gar|ofen|koch|köchel|brat|schmor|dünst|dämpf|fırın|pişir|bake|cook", RegexOption.IGNORE_CASE)
+
+private fun temperaturAus(zeile: String): String? {
+    val t = temperaturMuster.find(zeile) ?: return null
+    val grad = t.groupValues[1].toInt()
+    val fahrenheit = t.groupValues[2].trim().endsWith("F", ignoreCase = true)
+    if (fahrenheit && grad !in 200..550 || !fahrenheit && grad !in 50..300) return null
+    val art = heizartMuster.find(zeile)?.value?.lowercase()?.let {
+        when {
+            it.startsWith("um") || it.startsWith("hei") || it.startsWith("turbo") -> "Umluft"
+            it.startsWith("grill") -> "Grill"
+            else -> "Ober-/Unterhitze"
+        }
+    }
+    return listOfNotNull("$grad °${if (fahrenheit) "F" else "C"}", art).joinToString(" ")
+}
+
+private fun zeitAus(zeile: String): String? {
+    val z = zeitMuster.find(zeile) ?: return null
+    val einheit = z.groupValues[3].lowercase().let {
+        if (it.startsWith("st") || it == "h" || it == "saat") "Std." else "Min."
+    }
+    val von = z.groupValues[1].replace('.', ',')
+    val bis = z.groupValues[2]
+    return if (bis.isEmpty()) "$von $einheit" else "$von–$bis $einheit"
+}
+
+/** Sucht Back-/Gartemperatur und -zeit, z. B. „Bei 180 °C Umluft 45 Min. backen“. */
+fun garangabenFinden(text: String): Pair<String, String> {
+    val zeilen = text.lines()
+    val tIndex = zeilen.indexOfFirst { temperaturAus(it) != null }
+    val temperatur = if (tIndex >= 0) temperaturAus(zeilen[tIndex])!! else ""
+    val zeit = (if (tIndex >= 0) zeilen.drop(tIndex).take(3).firstNotNullOfOrNull { zeitAus(it) } else null)
+        ?: zeilen.filter { garWorte.containsMatchIn(it) }.firstNotNullOfOrNull { zeitAus(it) }
+        ?: ""
+    return temperatur to zeit
 }
 
 /** Wertet einen ganzen Rezepttext aus. */
@@ -292,11 +405,15 @@ fun rezeptAusText(text: String): RezeptEntwurf {
         }
     }
 
+    val zubereitungText = schritte.joinToString("\n") { it.toString().trim() }
+    val (temperatur, garzeit) = garangabenFinden(zubereitungText.ifBlank { text })
     return RezeptEntwurf(
+        temperatur = temperatur,
+        garzeit = garzeit,
         titel = titel,
         portionen = portionen,
         zutaten = zutaten,
-        zubereitung = schritte.joinToString("\n") { it.toString().trim() },
+        zubereitung = zubereitungText,
         notiz = notiz.joinToString("\n"),
     )
 }

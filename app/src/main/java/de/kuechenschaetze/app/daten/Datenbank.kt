@@ -37,6 +37,12 @@ data class Rezept(
     /** Weltweit eindeutige Kennung: erkennt dasselbe Rezept beim Import und beim Abgleich wieder. */
     @ColumnInfo(defaultValue = "")
     val uid: String = UUID.randomUUID().toString(),
+    /** Back- oder Gartemperatur als Text, z. B. „180 °C Umluft“. */
+    @ColumnInfo(defaultValue = "")
+    val temperatur: String = "",
+    /** Back- oder Garzeit als Text, z. B. „45 Min.“ (später für einen Kurzzeitwecker nutzbar). */
+    @ColumnInfo(defaultValue = "")
+    val garzeit: String = "",
 )
 
 @Entity(
@@ -127,7 +133,7 @@ abstract class RezeptDao {
     }
 }
 
-@Database(entities = [Rezept::class, Zutat::class], version = 3, exportSchema = false)
+@Database(entities = [Rezept::class, Zutat::class], version = 4, exportSchema = false)
 abstract class KuechenDatenbank : RoomDatabase() {
     abstract fun rezepte(): RezeptDao
 
@@ -142,7 +148,7 @@ abstract class KuechenDatenbank : RoomDatabase() {
                     KuechenDatenbank::class.java,
                     "kuechenschaetze.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instanz = it }
             }
@@ -161,5 +167,13 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE zutaten ADD COLUMN istUeberschrift INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** Version 4: Back-/Gartemperatur und -zeit. Vorhandene Rezepte bekommen leere Angaben. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE rezepte ADD COLUMN temperatur TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE rezepte ADD COLUMN garzeit TEXT NOT NULL DEFAULT ''")
     }
 }
