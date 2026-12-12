@@ -124,6 +124,10 @@ private fun DrawScope.raute(mitte: Offset, r: Float, pinsel: Brush) {
 /** Verzierte Trennlinie für Buchseiten. */
 @Composable
 fun OrnamentTrenner(modifier: Modifier = Modifier, farbe: Color = Tinte) {
+    if (!design.ornamente) {
+        SchlichterTrenner(modifier, farbe)
+        return
+    }
     Canvas(modifier.fillMaxWidth().height(22.dp)) {
         val cy = size.height / 2f
         val cx = size.width / 2f
@@ -162,6 +166,18 @@ fun OrnamentTrenner(modifier: Modifier = Modifier, farbe: Color = Tinte) {
     }
 }
 
+/** Schlichte Trennlinie für Designs ohne Schnörkel. */
+@Composable
+private fun SchlichterTrenner(modifier: Modifier, farbe: Color) {
+    Canvas(modifier.fillMaxWidth().height(22.dp)) {
+        val cy = size.height / 2f
+        val cx = size.width / 2f
+        val halb = size.width * 0.28f
+        drawLine(farbe.copy(alpha = farbe.alpha * 0.45f), Offset(cx - halb, cy), Offset(cx + halb, cy), 1.dp.toPx())
+        drawCircle(Siegelrot, 3.dp.toPx(), Offset(cx, cy))
+    }
+}
+
 /** Ein Platanenblatt (fünf Lappen), Radius 1, Spitze nach oben. */
 private val platanenBlatt: Path = Path().apply {
     val schritte = 72
@@ -185,7 +201,7 @@ private class Blatt(val pos: Offset, val winkel: Float, val groesse: Float, val 
 fun CinarBaum(
     modifier: Modifier = Modifier,
     farben: List<Color> = listOf(GoldDunkel, Gold, GoldHell),
-    schattenFarbe: Color = Color.Black.copy(alpha = 0.45f),
+    schattenFarbe: Color = praegeschatten(0.45f),
 ) {
     Spacer(
         modifier.drawWithCache {

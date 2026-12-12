@@ -82,8 +82,11 @@ enum class Kapitel(
             "Rot/Grün-Anzeige, ob alle Geräte gleich sind",
         ),
     ),
+    EINSTELLUNGEN(
+        "VI", "Einstellungen", "Aussehen des Buches wählen", 0, emptyList(),
+    ),
     UEBER(
-        "VI", "Über dieses Buch", "Versprechen und Version", 0, emptyList(),
+        "VII", "Über dieses Buch", "Versprechen und Version", 0, emptyList(),
     ),
 }
 
@@ -107,13 +110,14 @@ fun Buchseite(
                 .drawWithContent {
                     drawContent()
                     // Falz (Bindung) links
-                    drawRect(
+                    if (design.falz) drawRect(
                         Brush.horizontalGradient(
                             listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent),
                             0f, 28.dp.toPx(),
                         )
                     )
                     // feine Randlinie
+                    if (design.randlinie) {
                     val abstand = 10.dp.toPx()
                     drawRect(
                         color = TinteHell.copy(alpha = 0.35f),
@@ -124,6 +128,7 @@ fun Buchseite(
                         ),
                         style = Stroke(0.8.dp.toPx()),
                     )
+                    }
                 }
                 .verticalScroll(rememberScrollState())
                 .padding(start = 36.dp, end = 26.dp, top = 30.dp, bottom = 30.dp),
@@ -133,14 +138,14 @@ fun Buchseite(
     }
 }
 
-internal val seitenTitel = TextStyle(
+internal val seitenTitel: TextStyle get() = TextStyle(
     color = Tinte,
     fontFamily = TitelSchrift,
     fontSize = 32.sp,
     textAlign = TextAlign.Center,
 )
 
-internal val fliesstext = TextStyle(
+internal val fliesstext: TextStyle get() = TextStyle(
     color = Tinte,
     fontFamily = BuchSchrift,
     fontSize = 19.sp,
@@ -168,7 +173,7 @@ fun Inhaltsverzeichnis(
         Spacer(Modifier.height(28.dp))
         CinarBaum(
             modifier = Modifier.size(96.dp),
-            farben = listOf(Tinte, TinteHell, Color(0xFF8C6A45)),
+            farben = listOf(Tinte, TinteHell, GoldDunkel),
             schattenFarbe = Color.Transparent,
         )
         Spacer(Modifier.height(16.dp))
@@ -289,7 +294,7 @@ private fun UeberDiesesBuch() {
     Spacer(Modifier.height(28.dp))
     CinarBaum(
         modifier = Modifier.size(80.dp),
-        farben = listOf(Tinte, TinteHell, Color(0xFF8C6A45)),
+        farben = listOf(Tinte, TinteHell, GoldDunkel),
         schattenFarbe = Color.Transparent,
     )
     Spacer(Modifier.height(12.dp))
@@ -298,7 +303,7 @@ private fun UeberDiesesBuch() {
         style = TextStyle(color = TinteHell, fontFamily = BuchSchrift, fontStyle = FontStyle.Italic, fontSize = 15.sp),
     )
     Text(
-        "Schriften: Cinzel & EB Garamond (SIL Open Font License)",
+        "Schriften: ${design.schriftenHinweis} (SIL Open Font License)",
         style = TextStyle(color = TinteHell.copy(alpha = 0.7f), fontFamily = BuchSchrift, fontSize = 13.sp, textAlign = TextAlign.Center),
     )
 }

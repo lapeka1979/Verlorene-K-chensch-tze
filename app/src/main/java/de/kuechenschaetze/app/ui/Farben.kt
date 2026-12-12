@@ -4,25 +4,33 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-val Gold = Color(0xFFD4AF37)
-val GoldHell = Color(0xFFF7E7A1)
-val GoldMatt = Color(0xFFB8913A)
-val GoldDunkel = Color(0xFF7E5E1C)
-val LederHell = Color(0xFF6E3A21)
-val Leder = Color(0xFF4A2414)
-val LederDunkel = Color(0xFF1E0D06)
-val PergamentHell = Color(0xFFF7EDD3)
-val Pergament = Color(0xFFE9D6A8)
-val PergamentRand = Color(0xFFC9A66B)
-val Tinte = Color(0xFF3B2414)
-val TinteHell = Color(0xFF6B4A2E)
-val Siegelrot = Color(0xFF8A2323)
-val Kerzenschein = Color(0xFFFFB35C)
+// Die Farben kommen aus dem gewählten Design (siehe Design.kt).
+val Gold: Color get() = design.gold
+val GoldHell: Color get() = design.goldHell
+val GoldMatt: Color get() = design.goldMatt
+val GoldDunkel: Color get() = design.goldDunkel
+val LederHell: Color get() = design.lederHell
+val Leder: Color get() = design.leder
+val LederDunkel: Color get() = design.lederDunkel
+val PergamentHell: Color get() = design.pergamentHell
+val Pergament: Color get() = design.pergament
+val PergamentRand: Color get() = design.pergamentRand
+val Tinte: Color get() = design.tinte
+val TinteHell: Color get() = design.tinteHell
+val Siegelrot: Color get() = design.siegelrot
+val Kerzenschein: Color get() = design.kerzenschein
 
-/** Metallisch glänzender Goldverlauf. */
+/** Prägeschatten mit gewünschter Stärke (in hellen Designs unsichtbar). */
+fun praegeschatten(alpha: Float): Color = design.schatten.copy(alpha = design.schatten.alpha * alpha)
+
+/** Metallisch glänzender Verlauf in der Schmuckfarbe des Designs. */
 fun goldPinsel(start: Offset = Offset.Zero, ende: Offset = Offset.Infinite): Brush =
-    Brush.linearGradient(
-        colors = listOf(GoldDunkel, Gold, GoldHell, Gold, GoldDunkel),
-        start = start,
-        end = ende,
-    )
+    if (design.ornamente) {
+        Brush.linearGradient(
+            colors = listOf(GoldDunkel, Gold, GoldHell, Gold, GoldDunkel),
+            start = start,
+            end = ende,
+        )
+    } else {
+        Brush.linearGradient(listOf(Gold, Gold), start, ende)
+    }

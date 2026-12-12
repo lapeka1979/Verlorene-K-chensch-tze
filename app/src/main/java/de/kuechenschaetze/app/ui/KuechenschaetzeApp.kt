@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,28 +56,29 @@ fun KuechenschaetzeApp() {
         }
     }
 
+    val aktuellesDesign = DesignWahl.aktuell
     MaterialTheme(
-        colorScheme = darkColorScheme(primary = Gold, background = LederDunkel, surface = Leder),
+        colorScheme = if (aktuellesDesign.dunkel) {
+            darkColorScheme(primary = Gold, background = LederDunkel, surface = Leder)
+        } else {
+            lightColorScheme(primary = Siegelrot, background = LederDunkel, surface = Leder)
+        },
     ) {
+      // Beim Designwechsel alles frisch zeichnen (Texturen werden zwischengespeichert)
+      key(aktuellesDesign.id) {
         BackHandler(enabled = buchOffen) {
             if (kapitel != null) kapitel = null else schliessen()
         }
         // Zurück auf dem geschlossenen Buch: Outro, dann App beenden
         BackHandler(enabled = !buchOffen && phase == "buch") { phase = "outro" }
 
-        if (phase == "intro") {
-            Intro(onFertig = { phase = "buch" })
-            return@MaterialTheme
-        }
-        if (phase == "outro") {
-            Outro(onFertig = {
-                phase = "buch"
-                activity?.finish()
-            })
-            return@MaterialTheme
-        }
-
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        when (phase) {
+        "intro" -> Intro(onFertig = { phase = "buch" })
+        "outro" -> Outro(onFertig = {
+            phase = "buch"
+            activity?.finish()
+        })
+        else -> Box(Modifier.fillMaxSize().background(if (design.dunkel) Color.Black else LederDunkel)) {
             // Innenseiten (liegen unter dem Deckel)
             if (aufklappen.value > 0f) {
                 Box(
@@ -111,6 +114,7 @@ fun KuechenschaetzeApp() {
                                 Kapitel.BILDER -> DruckKapitel(onZurueck = zurueck)
                                 Kapitel.TEILEN -> TeilenKapitel(onZurueck = zurueck)
                                 Kapitel.ABGLEICH -> AbgleichKapitel(onZurueck = zurueck)
+                                Kapitel.EINSTELLUNGEN -> EinstellungenKapitel(onZurueck = zurueck)
                                 Kapitel.UEBER -> KapitelSeite(aktuell, onZurueck = zurueck)
                             }
                         }
@@ -132,5 +136,7 @@ fun KuechenschaetzeApp() {
                 )
             }
         }
+        }
+      }
     }
 }

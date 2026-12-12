@@ -1,24 +1,15 @@
 package de.kuechenschaetze.app.ui
 
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import de.kuechenschaetze.app.R
 
 // Alle Schriften liegen in der App (keine Downloads, offline). Lizenz: SIL Open Font License.
+// Welche Schrift genutzt wird, legt das gewählte Design fest (siehe Design.kt).
 
-/** Verzierte Titelschrift (Cinzel Decorative). */
-val TitelSchrift = FontFamily(
-    Font(R.font.cinzel_decorative, FontWeight.Normal),
-    Font(R.font.cinzel_decorative_bold, FontWeight.Bold),
-)
+/** Titelschrift (im Lederbuch: Cinzel Decorative). */
+val TitelSchrift: FontFamily get() = design.titelSchrift
 
-/** Römische Kapitälchen für Kapitel und Knöpfe (Cinzel). */
-val KapitelSchrift = FontFamily(Font(R.font.cinzel, FontWeight.Normal))
+/** Schrift für Kapitel und Knöpfe (im Lederbuch: Cinzel). */
+val KapitelSchrift: FontFamily get() = design.kapitelSchrift
 
-/** Klassische Buchschrift für Fließtext (EB Garamond). */
-val BuchSchrift = FontFamily(
-    Font(R.font.eb_garamond, FontWeight.Normal, FontStyle.Normal),
-    Font(R.font.eb_garamond_italic, FontWeight.Normal, FontStyle.Italic),
-)
+/** Schrift für Fließtext (im Lederbuch: EB Garamond). */
+val BuchSchrift: FontFamily get() = design.buchSchrift
