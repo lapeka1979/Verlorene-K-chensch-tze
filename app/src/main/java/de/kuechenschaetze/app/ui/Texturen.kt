@@ -35,6 +35,7 @@ fun Modifier.lederTextur(d: Design = design): Modifier = when (d.deckel) {
     DeckelStil.BASAR -> flacherGrund(d.lederHell, d.leder).sternmuster(d.gold.copy(alpha = 0.12f))
     DeckelStil.AQUARELL -> aquarell(d, stark = true)
     DeckelStil.BAUHAUS -> bauhausFormen(d)
+    DeckelStil.ZAUBER -> zauberEinband(d)
 }
 
 /** Hintergrund einer Buchseite, je nach Design. */
@@ -47,6 +48,49 @@ fun Modifier.pergamentTextur(d: Design = design): Modifier = when (d.seite) {
     SeitenStil.MUSTER -> flacherGrund(d.pergamentHell, d.pergament).sternmuster(d.gold.copy(alpha = 0.06f))
     SeitenStil.AQUARELL -> aquarell(d, stark = false)
     SeitenStil.ZEITUNG -> flacherGrund(d.pergamentHell, d.pergament).zeitungsraster(d)
+    SeitenStil.ZAUBER -> pergamentEcht(d).brandrand()
+}
+
+/** Samteinband in Mitternachtsviolett mit goldenen Sternbildern. */
+private fun Modifier.zauberEinband(d: Design): Modifier = drawWithCache {
+    val w = size.width
+    val h = size.height
+    val zufall = Random(1001)
+    val samt = Brush.radialGradient(
+        0f to d.lederHell, 0.55f to d.leder, 1f to d.lederDunkel,
+        center = Offset(w / 2f, h * 0.4f), radius = size.maxDimension * 0.75f,
+    )
+    val staub = List(160) { Offset(zufall.nextFloat() * w, zufall.nextFloat() * h) to (0.6f + zufall.nextFloat() * 1.4f) }
+    // Sternbilder: Punkte am Rand (Mitte bleibt frei für Titel und Kessel)
+    val bilder = listOf(
+        listOf(0.09f to 0.12f, 0.21f to 0.08f, 0.32f to 0.11f, 0.44f to 0.07f, 0.56f to 0.10f),
+        listOf(0.70f to 0.19f, 0.82f to 0.15f, 0.90f to 0.23f),
+        listOf(0.08f to 0.30f, 0.06f to 0.38f, 0.12f to 0.44f),
+        listOf(0.92f to 0.40f, 0.88f to 0.48f, 0.94f to 0.55f),
+        listOf(0.16f to 0.84f, 0.29f to 0.88f, 0.44f to 0.85f, 0.61f to 0.89f, 0.76f to 0.86f, 0.88f to 0.82f),
+    ).map { bild -> bild.map { (x, y) -> Offset(x * w, y * h) } }
+    onDrawBehind {
+        drawRect(samt)
+        staub.forEach { (o, r) -> drawCircle(d.goldHell.copy(alpha = 0.35f), r, o) }
+        bilder.forEach { punkte ->
+            punkte.zipWithNext { a, b -> drawLine(d.gold.copy(alpha = 0.4f), a, b, 0.8.dp.toPx()) }
+            punkte.forEachIndexed { i, o -> drawCircle(d.goldHell, if (i % 2 == 0) 2.6.dp.toPx() else 1.8.dp.toPx(), o) }
+        }
+    }
+}
+
+/** Leicht angesengte, dunklere Seitenränder. */
+private fun Modifier.brandrand(): Modifier = drawWithCache {
+    val mitte = Offset(size.width / 2f, size.height / 2f)
+    val brand = Brush.radialGradient(
+        0f to Color.Transparent,
+        0.72f to Color.Transparent,
+        0.9f to Color(0xFF6B3A12).copy(alpha = 0.35f),
+        1f to Color(0xFF3A1E08).copy(alpha = 0.6f),
+        center = mitte,
+        radius = size.maxDimension * 0.62f,
+    )
+    onDrawBehind { drawRect(brand) }
 }
 
 /** Genarbtes Leder mit Poren, feinen Falten und dunklen Rändern. */

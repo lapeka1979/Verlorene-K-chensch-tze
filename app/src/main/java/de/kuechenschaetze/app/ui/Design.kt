@@ -27,7 +27,7 @@ import de.kuechenschaetze.app.R
 /** Wie der Einband (Startseite) gezeichnet wird. */
 enum class DeckelStil {
     LEDER, KACHELN, PAPIER, KRAFT, NACHT,
-    WASHI, LEINEN, TAFEL, RETRO, KREISE, BASAR, AQUARELL, BAUHAUS, ZEITUNG, KUPFER,
+    WASHI, LEINEN, TAFEL, RETRO, KREISE, BASAR, AQUARELL, BAUHAUS, ZEITUNG, KUPFER, ZAUBER,
 }
 
 /**
@@ -39,7 +39,7 @@ enum class Oberflaeche {
 }
 
 /** Wie eine Buchseite gezeichnet wird. */
-enum class SeitenStil { PERGAMENT, FLACH, KARTE, NACHT, LEINEN, TAFEL, MUSTER, AQUARELL, ZEITUNG }
+enum class SeitenStil { PERGAMENT, FLACH, KARTE, NACHT, LEINEN, TAFEL, MUSTER, AQUARELL, ZEITUNG, ZAUBER }
 
 class Design(
     val id: String,
@@ -94,6 +94,8 @@ class Design(
     val aufAkzent: Color = Color.White,
     /** Zweite Akzentfarbe moderner Oberflächen. */
     val zweitfarbe: Color = siegelrot,
+    /** Wahrzeichen: Zauberkessel statt Çınarbaum. */
+    val kessel: Boolean = false,
 )
 
 private object Schriftarten {
@@ -705,6 +707,24 @@ object Designs {
         hinweis = "DM Sans", faktor = 1.05f, oberflaeche = Oberflaeche.SCHWARZGOLD,
     )
 
+    val ZAUBERBUCH = Design(
+        id = "zauberbuch", name = "Zauberbuch",
+        beschreibung = "Samteinband mit Sternbildern, Zauberkessel, Pergament mit Brandrändern",
+        dunkel = true,
+        lederHell = Color(0xFF4B2A6E), leder = Color(0xFF2C1747), lederDunkel = Color(0xFF170B28),
+        pergamentHell = Color(0xFFF7EED8), pergament = Color(0xFFEEDDB9), pergamentRand = Color(0xFFC9A46A),
+        tinte = Color(0xFF2B1D14), tinteHell = Color(0xFF6B5137),
+        gold = Color(0xFFD8B25A), goldHell = Color(0xFFF3DC93), goldMatt = Color(0xFFC2A066), goldDunkel = Color(0xFF8A6420),
+        siegelrot = Color(0xFF6B2F8A), kerzenschein = Color(0xFFFFB060),
+        schatten = Color(0xFF0B0414),
+        titelSchrift = Schriftarten.cinzelDecorative, kapitelSchrift = Schriftarten.marcellus, buchSchrift = Schriftarten.literata,
+        deckel = DeckelStil.ZAUBER, seite = SeitenStil.ZAUBER,
+        ornamente = true, kerze = true, falz = true,
+        schriftFaktor = 1.05f,
+        oeffnenText = "BUCH ÖFFNEN", schriftenHinweis = "Cinzel Decorative, Marcellus & Literata",
+        kessel = true,
+    )
+
     /** Die zehn modernen Oberflächen (eigener Aufbau statt Buch). */
     val oberflaechen: List<Design> = listOf(
         KUECHENHELFER, KOCHMODUS, MAGAZIN, KACHELN, SUCHE, FAMILIE, REGALE, LISTE, EINHAND, SCHWARZGOLD,
@@ -722,7 +742,7 @@ object Designs {
         WASHI, LANDHAUS, KREIDE, RETRO, NORDISCH, BASAR, KRAEUTER, BAUHAUS, ZEITUNG, KUPFER,
     )
 
-    val alle: List<Design> = oberflaechen + lesbar + klassisch
+    val alle: List<Design> = oberflaechen + listOf(ZAUBERBUCH) + lesbar + klassisch
 
     fun nachId(id: String?): Design = alle.firstOrNull { it.id == id } ?: STANDARD
 }

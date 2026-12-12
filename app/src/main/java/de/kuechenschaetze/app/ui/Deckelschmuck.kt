@@ -29,6 +29,11 @@ fun DeckelSchmuck(modifier: Modifier = Modifier, d: Design = design) {
             rahmen(d.gold.copy(alpha = 0.25f), 16.dp.toPx(), 0.7.dp.toPx())
         }
         DeckelStil.WASHI -> Canvas(modifier) { stempel(d) }
+        DeckelStil.ZAUBER -> Canvas(modifier) {
+            rahmen(d.gold.copy(alpha = 0.7f), 10.dp.toPx(), 1.2.dp.toPx())
+            rahmen(d.gold.copy(alpha = 0.35f), 16.dp.toPx(), 0.7.dp.toPx())
+            mondphasen(d.gold, Offset(size.width / 2f, size.height - 34.dp.toPx()), 7.dp.toPx())
+        }
         DeckelStil.LEINEN -> Canvas(modifier) {
             val a = 14.dp.toPx()
             drawRoundRect(
@@ -65,6 +70,26 @@ fun DeckelSchmuck(modifier: Modifier = Modifier, d: Design = design) {
                 Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height * 0.16f), 2.dp.toPx(),
             )
         }
+    }
+}
+
+/** Sieben Mondphasen nebeneinander, der Vollmond in der Mitte. */
+internal fun DrawScope.mondphasen(farbe: Color, mitte: Offset, r: Float) {
+    val abstand = r * 3.4f
+    for (i in 0..6) {
+        val c = Offset(mitte.x + (i - 3) * abstand, mitte.y)
+        drawCircle(farbe.copy(alpha = 0.8f), r, c, style = Stroke(r * 0.16f))
+        if (i == 0 || i == 6) continue
+        val voll = 1f - kotlin.math.abs(i - 3) / 3f
+        val p = Path().apply {
+            addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r))
+        }
+        val schatten = Path().apply {
+            val versatz = (if (i < 3) -1 else 1) * r * 2f * (1f - voll * 0.85f)
+            addOval(Rect(c.x - r + versatz, c.y - r, c.x + r + versatz, c.y + r))
+        }
+        val sichel = Path().apply { op(p, schatten, androidx.compose.ui.graphics.PathOperation.Difference) }
+        drawPath(if (i == 3) p else sichel, farbe.copy(alpha = 0.85f))
     }
 }
 

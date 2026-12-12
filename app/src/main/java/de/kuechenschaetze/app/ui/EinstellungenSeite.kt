@@ -92,6 +92,21 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
         }
         Spacer(Modifier.height(14.dp))
         Text(
+            "Als Buch: Zauberbuch",
+            style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        )
+        DesignKarte(
+            d = Designs.ZAUBERBUCH,
+            gewaehlt = Designs.ZAUBERBUCH.id == design.id,
+            onClick = {
+                Einstellungen(context).design = Designs.ZAUBERBUCH.id
+                DesignWahl.ausEinstellungen = true
+                DesignWahl.aktuell = Designs.ZAUBERBUCH
+            },
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
             "Als Buch: besonders gut lesbar",
             style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -302,7 +317,7 @@ private fun MiniEinband(d: Design) {
                 style = TextStyle(color = d.goldMatt, fontFamily = d.buchSchrift, fontStyle = FontStyle.Italic, fontSize = 18.sp, textAlign = TextAlign.Center),
             )
             Spacer(Modifier.height(24.dp))
-            CinarBaum(Modifier.size(190.dp), farben = listOf(d.goldDunkel, d.gold, d.goldHell), schattenFarbe = Color.Transparent)
+            CinarBaum(Modifier.size(190.dp), farben = listOf(d.goldDunkel, d.gold, d.goldHell), schattenFarbe = Color.Transparent, kessel = d.kessel)
             Spacer(Modifier.height(30.dp))
             Text(d.oeffnenText, style = TextStyle(color = d.goldHell, fontFamily = d.kapitelSchrift, fontSize = 15.sp, letterSpacing = 2.sp))
         }
