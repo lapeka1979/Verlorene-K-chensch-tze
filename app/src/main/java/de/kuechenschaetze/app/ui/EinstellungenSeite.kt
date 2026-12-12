@@ -41,7 +41,7 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
     val context = LocalContext.current
     Buchseite {
         ZurueckKnopf("‹  INHALT", onZurueck)
-        KapitelKopf("Kapitel ${Kapitel.EINSTELLUNGEN.roemisch}", "Einstellungen")
+        KapitelKopf("Rezeptgold", "Einstellungen")
 
         Abschnitt("Schriftgröße")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -326,7 +326,7 @@ private fun MiniInhalt(d: Design) {
                 "III" to "Bilder & Druck",
                 "IV" to "Teilen & Sichern",
                 "V" to "Abgleich",
-                "VI" to "Einstellungen",
+                "VI" to "Über dieses Buch",
             ).forEach { (nummer, titel) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(nummer, modifier = Modifier.width(52.dp), style = TextStyle(color = d.siegelrot, fontFamily = d.kapitelSchrift, fontSize = 22.sp))
