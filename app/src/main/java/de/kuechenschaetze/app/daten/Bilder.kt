@@ -13,7 +13,8 @@ import kotlin.math.max
 
 /**
  * Fotos der Rezepte. Sie liegen nur im privaten Speicher der App:
- * files/bilder/<uid>/01.jpg, 02.jpg …
+ * files/bilder/<uid>/01.jpg, 02.jpg … und die abfotografierten Originalseiten
+ * (z. B. Omas handgeschriebene Karte) als original-01.jpg, original-02.jpg …
  */
 class BildSpeicher(context: Context) {
     private val app = context.applicationContext
@@ -23,7 +24,11 @@ class BildSpeicher(context: Context) {
     fun ordner(uid: String) = File(wurzel, uid)
 
     fun bilder(uid: String): List<File> =
-        ordner(uid).listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: emptyList()
+        ordner(uid).listFiles()?.filter { it.isFile && !it.name.startsWith(ORIGINAL) }?.sortedBy { it.name } ?: emptyList()
+
+    /** Abfotografierte Originalseiten des Rezepts. */
+    fun originale(uid: String): List<File> =
+        ordner(uid).listFiles()?.filter { it.isFile && it.name.startsWith(ORIGINAL) }?.sortedBy { it.name } ?: emptyList()
 
     fun alleBilderAnzahl(): Int = wurzel.listFiles()?.sumOf { it.listFiles()?.size ?: 0 } ?: 0
 
@@ -52,8 +57,11 @@ class BildSpeicher(context: Context) {
         return ok
     }
 
-    /** Übernimmt die Fotoliste eines Rezepts (Reihenfolge = Liste). Kopiert auch Bilder anderer Rezepte. */
-    fun uebernehmen(uid: String, liste: List<File>) {
+    /**
+     * Übernimmt Fotos und Originalseiten eines Rezepts (Reihenfolge = Liste).
+     * Kopiert auch Bilder anderer Rezepte. [originale] = null lässt vorhandene Originalseiten unverändert.
+     */
+    fun uebernehmen(uid: String, liste: List<File>, originale: List<File>? = null) {
         val ziel = ordner(uid)
         val neu = File(wurzel, "$uid.neu")
         neu.deleteRecursively()
@@ -61,8 +69,11 @@ class BildSpeicher(context: Context) {
         liste.forEachIndexed { i, f ->
             if (f.exists()) f.copyTo(File(neu, "%02d.jpg".format(i + 1)), overwrite = true)
         }
+        (originale ?: originale(uid)).forEachIndexed { i, f ->
+            if (f.exists()) f.copyTo(File(neu, "$ORIGINAL%02d.jpg".format(i + 1)), overwrite = true)
+        }
         ziel.deleteRecursively()
-        if (liste.isEmpty()) neu.deleteRecursively() else neu.renameTo(ziel)
+        if (neu.listFiles().isNullOrEmpty()) neu.deleteRecursively() else neu.renameTo(ziel)
     }
 
     fun inhalte(uid: String): Map<String, ByteArray> = bilder(uid).associate { it.name to it.readBytes() }
@@ -119,6 +130,7 @@ class BildSpeicher(context: Context) {
 
     companion object {
         const val MAX_KANTE = 1600
+        const val ORIGINAL = "original-"
     }
 }
 

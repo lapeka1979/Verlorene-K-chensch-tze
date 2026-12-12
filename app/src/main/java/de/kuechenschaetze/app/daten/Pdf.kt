@@ -66,13 +66,17 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
     private val kursivStift = stift(kursivSchrift, if (edition == Edition.PRACHT) 13f else 14f, tinteHell)
     private val kleinStift = stift(kursivSchrift, 10f, tinteHell)
 
-    /** Schreibt die PDF. [mitTitelseite] für das ganze Buch. */
+    private var originale: (String) -> List<File> = { emptyList() }
+
+    /** Schreibt die PDF. [mitTitelseite] für das ganze Buch; [originale] liefert abfotografierte Originalseiten. */
     fun schreiben(
         rezepte: List<RezeptMitZutaten>,
         fotos: (String) -> List<File>,
         out: OutputStream,
         mitTitelseite: Boolean,
+        originale: (String) -> List<File> = { emptyList() },
     ) {
+        this.originale = originale
         val dok = PdfDocument()
         try {
             // 1. Durchlauf ohne Zeichnen: Seitenzahlen für das Inhaltsverzeichnis ermitteln
@@ -299,6 +303,11 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
             s.block(layout(text, textStift, breite = textBreite - 12), 3f, x = rand + 12f)
         }
 
+        garangabe(r)?.let {
+            s.abstand(10f)
+            s.block(layout(it, kursivStift))
+        }
+
         val schritte = r.zubereitung.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (schritte.isNotEmpty()) {
             s.abstand(14f)
@@ -317,10 +326,21 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
             s.block(layout("NOTIZ", abschnittStift), 6f)
             s.block(layout(r.notiz, kursivStift))
         }
+
+        // Prachtedition: die abfotografierte Originalseite (z. B. Omas Karte) auf eigener Seite
+        if (edition == Edition.PRACHT) {
+            originale(r.uid).forEach { datei ->
+                s.neueSeite()
+                s.block(layout("✦  DIE ORIGINALSEITE  ✦", stift(kapitelSchrift, 11f, rot).apply { letterSpacing = 0.15f }, ausrichtung = mitte), 4f)
+                s.block(layout(r.titel, kursivStift, ausrichtung = mitte), 6f)
+                trenner(s)
+                s.abstand(8f)
+                foto(s, datei, messen, maxH = hoehe - unten - s.y - 20f)
+            }
+        }
     }
 
-    private fun foto(s: Schreiber, datei: File, messen: Boolean) {
-        val maxH = 250f
+    private fun foto(s: Schreiber, datei: File, messen: Boolean, maxH: Float = 250f) {
         // Seitenverhältnis lesen, ohne das ganze Bild zu laden
         val masse = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(datei.path, masse)
@@ -373,4 +393,10 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
         }
         c.drawPath(stamm, g)
     }
+}
+
+/** „Backen/Garen: 180 °C Umluft · 45 Min.“ oder null, wenn nichts eingetragen ist. */
+fun garangabe(r: Rezept): String? {
+    val teile = listOf(r.temperatur.trim(), r.garzeit.trim()).filter { it.isNotEmpty() }
+    return if (teile.isEmpty()) null else "Backen/Garen: " + teile.joinToString(" · ")
 }

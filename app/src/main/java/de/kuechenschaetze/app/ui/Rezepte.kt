@@ -1,6 +1,11 @@
 package de.kuechenschaetze.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +69,10 @@ import de.kuechenschaetze.app.daten.KuechenDatenbank
 import de.kuechenschaetze.app.daten.PdfAblage
 import de.kuechenschaetze.app.daten.Rezept
 import de.kuechenschaetze.app.daten.RezeptDao
+import de.kuechenschaetze.app.daten.KorrekturSpeicher
+import de.kuechenschaetze.app.daten.einheitVereinheitlichen
+import de.kuechenschaetze.app.daten.garangabe
+import de.kuechenschaetze.app.daten.korrekturenFinden
 import de.kuechenschaetze.app.daten.Zutat
 import de.kuechenschaetze.app.daten.mengeLesen
 import de.kuechenschaetze.app.daten.mengeSchreiben
@@ -86,6 +96,12 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
     val bilder = remember(context) { BildSpeicher(context) }
     val scope = rememberCoroutineScope()
     var ort by rememberSaveable { mutableStateOf(LISTE) }
+    // Erfassen per Foto/Text: Zustand bleibt, solange das Kapitel offen ist
+    val erfassen = remember(context) { ErfassenZustand(ErfassenZustand.ordner(context)) }
+    var erkannt by remember { mutableStateOf<ErkanntesRezept?>(null) }
+    DisposableEffect(Unit) { onDispose { erfassen.leeren() } }
+    // Aus einer anderen App geteilt → gleich zum Erfassen
+    LaunchedEffect(Eingang.geteilt) { if (Eingang.geteilt != null) ort = "erfassen" }
 
     Crossfade(targetState = ort, animationSpec = tween(350), label = "Rezepte") { ziel ->
         val art = ziel.substringBefore(":")
@@ -113,12 +129,49 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
                 onZurueck = { ort = "ansicht:$id" },
             )
 
-            art == "neu" || (art in listOf("bearbeiten", "kopie") && id != null) -> RezeptEditor(
+            art == "erfassen" -> RezeptErfassen(
+                zustand = erfassen,
+                onZurueck = { ort = LISTE },
+                onAuswerten = {
+                    erkannt = it
+                    ort = "erkannt"
+                },
+            )
+
+            art == "neu" || art == "erkannt" || (art in listOf("bearbeiten", "kopie") && id != null) -> RezeptEditor(
                 dao = dao,
                 modus = art,
                 quelleId = id,
-                onFertig = { neueId -> ort = "ansicht:$neueId" },
-                onAbbrechen = { ort = if (id != null) "ansicht:$id" else LISTE },
+                entwurf = if (art == "erkannt") erkannt else null,
+                onFertig = { neueId ->
+                    when {
+                        art != "erkannt" -> ort = "ansicht:$neueId"
+                        erfassen.stapelLaeuft -> {
+                            // Stapel: gleich das nächste Foto
+                            erfassen.stapel.removeFirstOrNull()
+                            erfassen.stapelGespeichert++
+                            erfassen.nachDemSpeichern()
+                            ort = "erfassen"
+                        }
+                        else -> {
+                            erfassen.nachDemSpeichern()
+                            ort = "ansicht:$neueId"
+                        }
+                    }
+                },
+                onAbbrechen = {
+                    if (art == "erkannt") {
+                        erfassen.stapelLaeuft = false // Stapel pausiert, „Weiter“ macht mit diesem Foto weiter
+                        ort = "erfassen"
+                    } else {
+                        ort = if (id != null) "ansicht:$id" else LISTE
+                    }
+                },
+                onUeberspringen = {
+                    erfassen.stapel.removeFirstOrNull()
+                    erfassen.nachDemSpeichern()
+                    ort = "erfassen"
+                },
             )
 
             else -> RezeptListe(
@@ -126,6 +179,7 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
                 onZurueck = onZurueck,
                 onOeffnen = { ort = "ansicht:$it" },
                 onNeu = { ort = "neu" },
+                onErfassen = { ort = "erfassen" },
             )
         }
     }
@@ -139,6 +193,7 @@ private fun RezeptListe(
     onZurueck: () -> Unit,
     onOeffnen: (Long) -> Unit,
     onNeu: () -> Unit,
+    onErfassen: () -> Unit,
 ) {
     val rezepte by remember(dao) { dao.alleRezepte() }.collectAsState(initial = null)
     var suche by rememberSaveable { mutableStateOf("") }
@@ -155,6 +210,8 @@ private fun RezeptListe(
         OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(18.dp))
         PergamentKnopf("+  NEUES REZEPT", onNeu, betont = true)
+        Spacer(Modifier.height(10.dp))
+        PergamentKnopf("AUS FOTO ODER TEXT", onErfassen)
         Spacer(Modifier.height(20.dp))
 
         val alle = rezepte
@@ -317,6 +374,11 @@ private fun RezeptAnsicht(
             }
         }
 
+        garangabe(r)?.let {
+            Spacer(Modifier.height(18.dp))
+            Text(it, modifier = Modifier.fillMaxWidth(), style = fliesstext.copy(color = Siegelrot, fontStyle = FontStyle.Italic))
+        }
+
         val schritte = r.zubereitung.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (schritte.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
@@ -337,6 +399,13 @@ private fun RezeptAnsicht(
             Spacer(Modifier.height(24.dp))
             Abschnitt("Notiz")
             Text(r.notiz, modifier = Modifier.fillMaxWidth(), style = fliesstext.copy(fontStyle = FontStyle.Italic))
+        }
+
+        val originale = remember(r.uid, r.geaendert) { bilder.originale(r.uid) }
+        if (originale.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Abschnitt(if (originale.size == 1) "Die Originalseite" else "Die Originalseiten")
+            FotoLeiste(originale)
         }
 
         Spacer(Modifier.height(32.dp))
@@ -434,8 +503,10 @@ private fun RezeptEditor(
     dao: RezeptDao,
     modus: String,
     quelleId: Long?,
+    entwurf: ErkanntesRezept? = null,
     onFertig: (Long) -> Unit,
     onAbbrechen: () -> Unit,
+    onUeberspringen: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -443,6 +514,12 @@ private fun RezeptEditor(
     val alleRezepte by remember(dao) { dao.alleRezepte() }.collectAsState(initial = emptyList())
     var uid by remember { mutableStateOf(UUID.randomUUID().toString()) }
     val fotos = remember { mutableStateListOf<File>() }
+    val originale = remember { mutableStateListOf<File>() }
+    var temperatur by remember { mutableStateOf("") }
+    var garzeit by remember { mutableStateOf("") }
+    // Zutatenzeile mit Cursor: darunter erscheint die Stelle auf dem Foto
+    var fokusZeile by remember { mutableStateOf<ZutatZeile?>(null) }
+    val unsicher = entwurf?.unsicher ?: emptySet()
 
     var geladen by remember { mutableStateOf(false) }
     var vorlage by remember { mutableStateOf<Rezept?>(null) }
@@ -462,9 +539,9 @@ private fun RezeptEditor(
 
     fun schnappschuss(): String =
         listOf(titel, kategorie, herkunft, portionen, zubereitung, notiz, original.toString())
-            .joinToString("\u0001") +
+            .joinToString("\u0001") + temperatur + "\u0001" + garzeit +
             zeilen.joinToString("\u0002") { "${it.ueberschrift}|${it.menge}|${it.einheit}|${it.name}" } +
-            fotos.joinToString("\u0003") { it.path }
+            fotos.joinToString("\u0003") { it.path } + originale.joinToString("\u0003") { it.path }
 
     LaunchedEffect(Unit) {
         val quelle = quelleId?.let { dao.ladeRezept(it) }
@@ -474,6 +551,9 @@ private fun RezeptEditor(
             vorlage = if (kopie) null else r
             if (!kopie) uid = r.uid
             fotos += withContext(Dispatchers.IO) { bilder.bilder(r.uid) }
+            originale += withContext(Dispatchers.IO) { bilder.originale(r.uid) }
+            temperatur = r.temperatur
+            garzeit = r.garzeit
             titel = if (kopie) "${r.titel} (Variante)" else r.titel
             kategorie = r.kategorie
             herkunft = r.herkunft
@@ -485,8 +565,20 @@ private fun RezeptEditor(
                 zeilen += ZutatZeile(z.menge?.let { mengeSchreiben(it) } ?: "", z.einheit, z.name, z.istUeberschrift)
             }
         }
+        if (quelle == null && entwurf != null) {
+            val e = entwurf.entwurf
+            titel = e.titel
+            e.portionen?.let { portionen = it.toString() }
+            zubereitung = e.zubereitung
+            notiz = e.notiz
+            temperatur = e.temperatur
+            garzeit = e.garzeit
+            e.zutaten.forEach { z -> zeilen += ZutatZeile(z.menge, z.einheit, z.name, z.ueberschrift) }
+            originale += entwurf.originale.filter { it.exists() }
+        }
         if (zeilen.isEmpty()) repeat(3) { zeilen += ZutatZeile() }
-        anfang = if (modus == "kopie") "" else schnappschuss()
+        // Kopie und erkanntes Rezept sind noch nicht gespeichert: beim Abbrechen nachfragen
+        anfang = if (modus == "kopie" || entwurf != null) "" else schnappschuss()
         geladen = true
     }
 
@@ -525,6 +617,8 @@ private fun RezeptEditor(
             portionen = portionen.toIntOrNull()?.coerceIn(1, 99) ?: 4,
             zubereitung = zubereitung.trim(),
             notiz = notiz.trim(),
+            temperatur = temperatur.trim(),
+            garzeit = garzeit.trim(),
             istOriginal = original,
             erstellt = vorlage?.erstellt ?: jetzt,
             geaendert = jetzt,
@@ -536,15 +630,23 @@ private fun RezeptEditor(
                 if (it.ueberschrift) {
                     Zutat(name = it.name.trim(), istUeberschrift = true)
                 } else {
-                    Zutat(menge = mengeLesen(it.menge), einheit = it.einheit.trim(), name = it.name.trim())
+                    Zutat(menge = mengeLesen(it.menge), einheit = einheitVereinheitlichen(it.einheit), name = it.name.trim())
                 }
             }
         speichert = true
+        // Lernende Korrekturen: was im erkannten Text verbessert wurde, merkt sich die App
+        if (entwurf != null) {
+            val e = entwurf.entwurf
+            val vorher = (listOf(e.titel) + e.zutaten.map { it.name } + listOf(e.zubereitung, e.notiz)).joinToString("\n")
+            val nachher = (listOf(titel) + zeilen.map { it.name } + listOf(zubereitung, notiz)).joinToString("\n")
+            KorrekturSpeicher(context).lernen(korrekturenFinden(vorher, nachher))
+        }
         scope.launch {
             val neueId = dao.speichern(rezept, zutaten)
             val liste = fotos.toList()
+            val originalListe = originale.toList()
             val pdfOk = withContext(Dispatchers.IO) {
-                bilder.uebernehmen(rezept.uid, liste)
+                bilder.uebernehmen(rezept.uid, liste, originalListe)
                 bilder.entwurfAufraeumen()
                 // Pracht-PDF automatisch ablegen; eine ältere Fassung wird ersetzt
                 runCatching { dao.ladeRezept(neueId)?.let { PdfAblage(context).speichern(it) } ?: false }
@@ -568,6 +670,7 @@ private fun RezeptEditor(
             when (modus) {
                 "neu" -> "Neues Rezept"
                 "kopie" -> "Neue Variante"
+                "erkannt" -> entwurf?.stapelInfo ?: "Erkanntes Rezept prüfen"
                 else -> "Rezept bearbeiten"
             },
             style = seitenTitel.copy(fontSize = 26.sp),
@@ -575,12 +678,25 @@ private fun RezeptEditor(
         Spacer(Modifier.height(6.dp))
         OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(18.dp))
+        if (entwurf != null) {
+            Text(
+                "Bitte alles durchsehen: Die Schrifterkennung verliest sich manchmal. Rot markierte Wörter waren " +
+                    "unsicher, rot unterstrichene Mengen versteht der Rechner nicht. Tippst du in eine Zutat, " +
+                    "erscheint darunter die Stelle im Foto. Erst mit „Ins Buch schreiben“ wird gespeichert.",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Siegelrot.copy(alpha = 0.5f))
+                    .padding(12.dp),
+                style = TextStyle(color = Tinte, fontFamily = BuchSchrift, fontStyle = FontStyle.Italic, fontSize = 15.sp),
+            )
+            Spacer(Modifier.height(18.dp))
+        }
 
         if (geladen) {
             FeldTitel("Name des Rezepts")
             LinienFeld(
                 titel, { titel = it }, "z. B. Omas Linsensuppe", Modifier.fillMaxWidth(),
-                fehler = fehler != null && titel.isBlank(),
+                fehler = fehler != null && titel.isBlank(), markiert = unsicher,
             )
             Spacer(Modifier.height(20.dp))
 
@@ -621,6 +737,13 @@ private fun RezeptEditor(
                 portionen, { portionen = it.filter(Char::isDigit).take(2) }, "4", Modifier.width(80.dp),
                 tastatur = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
+            Spacer(Modifier.height(20.dp))
+
+            FeldTitel("Backen / Garen")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LinienFeld(temperatur, { temperatur = it }, "z. B. 180 °C Umluft", Modifier.weight(1f))
+                LinienFeld(garzeit, { garzeit = it }, "z. B. 45 Min.", Modifier.weight(0.7f))
+            }
             Spacer(Modifier.height(28.dp))
 
             Abschnitt("Zutaten")
@@ -659,12 +782,13 @@ private fun RezeptEditor(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         val klein = fliesstext.copy(fontSize = 17.sp)
+                        val fokus = Modifier.onFocusChanged { if (it.isFocused) fokusZeile = z }
                         LinienFeld(
-                            z.menge, { z.menge = it }, "250", Modifier.width(56.dp), stil = klein,
-                            fehler = z.menge.isNotBlank() && mengeLesen(z.menge) == null,
+                            z.menge, { z.menge = it }, "250", Modifier.width(56.dp).then(fokus), stil = klein,
+                            fehler = z.menge.isNotBlank() && mengeLesen(z.menge) == null, markiert = unsicher,
                         )
-                        LinienFeld(z.einheit, { z.einheit = it }, "g", Modifier.width(64.dp), stil = klein)
-                        LinienFeld(z.name, { z.name = it }, "Zutat", Modifier.weight(1f), stil = klein)
+                        LinienFeld(z.einheit, { z.einheit = it }, "g", Modifier.width(64.dp).then(fokus), stil = klein, markiert = unsicher)
+                        LinienFeld(z.name, { z.name = it }, "Zutat", Modifier.weight(1f).then(fokus), stil = klein, markiert = unsicher)
                         Text(
                             "✕",
                             modifier = Modifier
@@ -672,6 +796,19 @@ private fun RezeptEditor(
                                 .padding(horizontal = 4.dp, vertical = 10.dp),
                             style = TextStyle(color = TinteHell, fontSize = 16.sp),
                         )
+                    }
+                    // Die Stelle auf dem Foto zu dieser Zutat
+                    if (fokusZeile === z && entwurf != null) {
+                        val treffer = remember(z.name, z.menge) {
+                            passendeZeile(listOf(z.menge, z.einheit, z.name).joinToString(" ").trim(), entwurf.seiten)
+                                ?: passendeZeile(z.name, entwurf.seiten)
+                        }
+                        if (treffer != null) {
+                            VorlageAusschnitt(
+                                treffer.first.datei, treffer.second.rahmen,
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp).height(90.dp),
+                            )
+                        }
                     }
                   }
                 }
@@ -696,6 +833,34 @@ private fun RezeptEditor(
             FotosBearbeiten(fotos)
             Spacer(Modifier.height(28.dp))
 
+            if (originale.isNotEmpty()) {
+                Abschnitt(if (originale.size == 1) "Originalseite" else "Originalseiten")
+                Hinweistext("Die abfotografierte Vorlage, z. B. die handgeschriebene Karte. Kommt auch in die Prachtedition.")
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    originale.toList().forEach { f ->
+                        Box(Modifier.size(width = 96.dp, height = 124.dp)) {
+                            Foto(f, Modifier.fillMaxSize().border(1.dp, GoldDunkel))
+                            Text(
+                                "✕",
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .clip(CircleShape)
+                                    .background(Tinte.copy(alpha = 0.7f))
+                                    .clickable { originale.remove(f) }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = TextStyle(color = PergamentHell, fontSize = 14.sp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+
             Abschnitt("Zubereitung")
             Text(
                 "Jede neue Zeile wird ein eigener Schritt.",
@@ -704,14 +869,14 @@ private fun RezeptEditor(
             )
             LinienFeld(
                 zubereitung, { zubereitung = it }, "Zwiebeln fein hacken …", Modifier.fillMaxWidth(),
-                einzeilig = false, minZeilen = 5,
+                einzeilig = false, minZeilen = 5, markiert = unsicher,
             )
             Spacer(Modifier.height(28.dp))
 
             Abschnitt("Notiz")
             LinienFeld(
                 notiz, { notiz = it }, "Tipps, Erinnerungen, Geschichten …", Modifier.fillMaxWidth(),
-                einzeilig = false, minZeilen = 3,
+                einzeilig = false, minZeilen = 3, markiert = unsicher,
             )
             Spacer(Modifier.height(24.dp))
 
@@ -748,6 +913,12 @@ private fun RezeptEditor(
                 Modifier.fillMaxWidth(),
                 betont = true,
             )
+            if (entwurf?.stapelInfo != null) {
+                Spacer(Modifier.height(10.dp))
+                PergamentKnopf("ÜBERSPRINGEN", {
+                    if (!speichert) onUeberspringen()
+                }, Modifier.fillMaxWidth())
+            }
             Spacer(Modifier.height(12.dp))
         }
 
@@ -810,6 +981,8 @@ internal fun LinienFeld(
     fehler: Boolean = false,
     tastatur: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     verdeckt: Boolean = false,
+    /** Unsicher erkannte Wörter, die farbig markiert werden. */
+    markiert: Set<String> = emptySet(),
 ) {
     BasicTextField(
         value = wert,
@@ -820,7 +993,11 @@ internal fun LinienFeld(
         minLines = if (einzeilig) 1 else minZeilen,
         keyboardOptions = tastatur,
         cursorBrush = SolidColor(Tinte),
-        visualTransformation = if (verdeckt) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = when {
+            verdeckt -> PasswordVisualTransformation()
+            markiert.isNotEmpty() -> Markierung(markiert, Siegelrot)
+            else -> VisualTransformation.None
+        },
         decorationBox = { feld ->
             Box(
                 Modifier

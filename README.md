@@ -28,6 +28,8 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
 - Kotlin, Jetpack Compose, Package `de.kuechenschaetze.app`
 - minSdk 30, Ziel Android 15 (SDK 35)
 - Room-Datenbank für Rezepte und Zutaten (nur auf dem Gerät), Fotos im privaten App-Speicher
+- Texterkennung: `com.google.mlkit:text-recognition` (gebündeltes Modell, keine Play-Dienste nötig);
+  der Statistik-Dienst von ML Kit ist im Manifest entfernt
 
 ## Was die App kann
 
@@ -37,6 +39,14 @@ Nur eine selbst am PC gebaute Version muss vorher einmal deinstalliert werden.
   Originalschutz (Ändern/Löschen nur mit doppelter Bestätigung oder als Kopie);
   Zwischenüberschriften und verschiebbare Zutaten; beim Speichern wird automatisch die
   Pracht-PDF unter `Downloads/Rezeptgold` abgelegt (ältere Fassung wird ersetzt)
+- **Rezept aus Foto oder Text:** Rezeptseite fotografieren (Kamera, Galerie, mehrere Seiten oder
+  aus anderen Apps geteilt) oder Text einfügen (z. B. Videobeschreibung). Die Seite wird erkannt,
+  gerade gezogen, zugeschnitten und aufgehellt, dann auf dem Gerät gelesen (ML Kit mit eingebautem
+  Modell, ohne Netz). Zutaten werden in Menge/Einheit/Zutat zerlegt (Einheiten vereinheitlicht,
+  Pfund → g, türkische Maße wie su bardağı → ml), Back-/Garangaben erkannt. Unsichere Wörter sind
+  rot markiert, beim Verbessern zeigt ein Ausschnitt die Stelle im Foto. Bereiche per Finger
+  markieren (mehrere Rezepte auf einer Seite), Stapel-Import vieler Fotos, Originalseite wird beim
+  Rezept und in der Prachtedition aufbewahrt. Korrekturen lernt die App für das nächste Mal.
 - **II Zutatenrechner:** nach Personen oder nach vorhandener Zutat; Eier-Rundung wählbar;
   Sortierung; g/kg und ml/l werden passend umgestellt
 - **III Bilder & Druck:** Fotos aus Galerie oder Kamera (nur auf dem Gerät);

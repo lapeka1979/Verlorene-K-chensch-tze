@@ -56,6 +56,16 @@ fun KuechenschaetzeApp() {
         }
     }
 
+    // Aus einer anderen App geteilt: Intro überspringen, Buch bei Kapitel I öffnen (dort geht es zum Erfassen)
+    androidx.compose.runtime.LaunchedEffect(Eingang.geteilt) {
+        if (Eingang.geteilt != null) {
+            phase = "buch"
+            buchOffen = true
+            aufklappen.snapTo(1f)
+            kapitel = Kapitel.REZEPTE
+        }
+    }
+
     val aktuellesDesign = DesignWahl.aktuell
     MaterialTheme(
         colorScheme = if (aktuellesDesign.dunkel) {

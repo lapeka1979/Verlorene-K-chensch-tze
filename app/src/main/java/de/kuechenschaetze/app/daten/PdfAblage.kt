@@ -35,7 +35,7 @@ class PdfAblage(context: Context) {
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, werte) ?: return false
         return try {
             resolver.openOutputStream(uri)!!.use { out ->
-                PdfErsteller(app, Edition.PRACHT).schreiben(listOf(rezept), BildSpeicher(app)::bilder, out, false)
+                BildSpeicher(app).let { b -> PdfErsteller(app, Edition.PRACHT).schreiben(listOf(rezept), b::bilder, out, false, b::originale) }
             }
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             merker.edit().putString(uid, uri.toString()).apply()
