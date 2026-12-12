@@ -117,7 +117,7 @@ private fun pdfErzeugen(context: Context, scope: CoroutineScope, a: PdfAuftrag, 
                 val rezepte = a.laden()
                 val bilder = BildSpeicher(context)
                 context.contentResolver.openOutputStream(uri)!!.use { out ->
-                    PdfErsteller(context, a.edition).schreiben(rezepte, bilder::bilder, out, a.mitTitelseite)
+                    PdfErsteller(context, a.edition).schreiben(rezepte, bilder::bilder, out, a.mitTitelseite, bilder::originale)
                 }
             }
         }
