@@ -63,6 +63,7 @@ import de.kuechenschaetze.app.daten.KuechenDatenbank
 import de.kuechenschaetze.app.daten.PdfAblage
 import de.kuechenschaetze.app.daten.Rezept
 import de.kuechenschaetze.app.daten.RezeptDao
+import de.kuechenschaetze.app.daten.RezeptEntwurf
 import de.kuechenschaetze.app.daten.Zutat
 import de.kuechenschaetze.app.daten.mengeLesen
 import de.kuechenschaetze.app.daten.mengeSchreiben
@@ -86,6 +87,8 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
     val bilder = remember(context) { BildSpeicher(context) }
     val scope = rememberCoroutineScope()
     var ort by rememberSaveable { mutableStateOf(LISTE) }
+    // Aus Foto oder Text erkanntes Rezept, das im Editor geprüft wird (mit den Fotos dazu)
+    var entwurf by remember { mutableStateOf<Pair<RezeptEntwurf, List<File>>?>(null) }
 
     Crossfade(targetState = ort, animationSpec = tween(350), label = "Rezepte") { ziel ->
         val art = ziel.substringBefore(":")
@@ -113,10 +116,19 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
                 onZurueck = { ort = "ansicht:$id" },
             )
 
-            art == "neu" || (art in listOf("bearbeiten", "kopie") && id != null) -> RezeptEditor(
+            art == "erfassen" -> RezeptErfassen(
+                onZurueck = { ort = LISTE },
+                onAuswerten = { e, fotos ->
+                    entwurf = e to fotos
+                    ort = "erkannt"
+                },
+            )
+
+            art == "neu" || art == "erkannt" || (art in listOf("bearbeiten", "kopie") && id != null) -> RezeptEditor(
                 dao = dao,
                 modus = art,
                 quelleId = id,
+                entwurf = if (art == "erkannt") entwurf else null,
                 onFertig = { neueId -> ort = "ansicht:$neueId" },
                 onAbbrechen = { ort = if (id != null) "ansicht:$id" else LISTE },
             )
@@ -126,6 +138,7 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
                 onZurueck = onZurueck,
                 onOeffnen = { ort = "ansicht:$it" },
                 onNeu = { ort = "neu" },
+                onErfassen = { ort = "erfassen" },
             )
         }
     }
@@ -139,6 +152,7 @@ private fun RezeptListe(
     onZurueck: () -> Unit,
     onOeffnen: (Long) -> Unit,
     onNeu: () -> Unit,
+    onErfassen: () -> Unit,
 ) {
     val rezepte by remember(dao) { dao.alleRezepte() }.collectAsState(initial = null)
     var suche by rememberSaveable { mutableStateOf("") }
@@ -155,6 +169,8 @@ private fun RezeptListe(
         OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(18.dp))
         PergamentKnopf("+  NEUES REZEPT", onNeu, betont = true)
+        Spacer(Modifier.height(10.dp))
+        PergamentKnopf("AUS FOTO ODER TEXT", onErfassen)
         Spacer(Modifier.height(20.dp))
 
         val alle = rezepte
@@ -434,6 +450,7 @@ private fun RezeptEditor(
     dao: RezeptDao,
     modus: String,
     quelleId: Long?,
+    entwurf: Pair<RezeptEntwurf, List<File>>? = null,
     onFertig: (Long) -> Unit,
     onAbbrechen: () -> Unit,
 ) {
@@ -485,8 +502,18 @@ private fun RezeptEditor(
                 zeilen += ZutatZeile(z.menge?.let { mengeSchreiben(it) } ?: "", z.einheit, z.name, z.istUeberschrift)
             }
         }
+        if (quelle == null && entwurf != null) {
+            val (e, bilderDazu) = entwurf
+            titel = e.titel
+            e.portionen?.let { portionen = it.toString() }
+            zubereitung = e.zubereitung
+            notiz = e.notiz
+            e.zutaten.forEach { z -> zeilen += ZutatZeile(z.menge, z.einheit, z.name, z.ueberschrift) }
+            fotos += bilderDazu.filter { it.exists() }
+        }
         if (zeilen.isEmpty()) repeat(3) { zeilen += ZutatZeile() }
-        anfang = if (modus == "kopie") "" else schnappschuss()
+        // Kopie und erkanntes Rezept sind noch nicht gespeichert: beim Abbrechen nachfragen
+        anfang = if (modus == "kopie" || entwurf != null) "" else schnappschuss()
         geladen = true
     }
 
@@ -568,6 +595,7 @@ private fun RezeptEditor(
             when (modus) {
                 "neu" -> "Neues Rezept"
                 "kopie" -> "Neue Variante"
+                "erkannt" -> "Erkanntes Rezept prüfen"
                 else -> "Rezept bearbeiten"
             },
             style = seitenTitel.copy(fontSize = 26.sp),
@@ -575,6 +603,18 @@ private fun RezeptEditor(
         Spacer(Modifier.height(6.dp))
         OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(18.dp))
+        if (entwurf != null) {
+            Text(
+                "Bitte alles durchsehen: Die Schrifterkennung verliest sich manchmal. " +
+                    "Rot unterstrichene Mengen versteht der Rechner nicht. Erst mit „Ins Buch schreiben“ wird gespeichert.",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Siegelrot.copy(alpha = 0.5f))
+                    .padding(12.dp),
+                style = TextStyle(color = Tinte, fontFamily = BuchSchrift, fontStyle = FontStyle.Italic, fontSize = 15.sp),
+            )
+            Spacer(Modifier.height(18.dp))
+        }
 
         if (geladen) {
             FeldTitel("Name des Rezepts")

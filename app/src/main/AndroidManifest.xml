@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Einzige Berechtigung: Netzwerk, nur für den Abgleich mit der FRITZ!Box im Heimnetz (auf Knopfdruck). -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -33,5 +34,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/dateien" />
         </provider>
+
+        <!-- Die Texterkennung (ML Kit) brächte einen Dienst mit, der Nutzungsstatistiken an Google schicken will.
+             Ohne diesen Dienst wird nichts gesendet; die Erkennung selbst läuft unverändert auf dem Gerät. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
     </application>
 </manifest>

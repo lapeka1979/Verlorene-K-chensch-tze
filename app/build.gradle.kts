@@ -21,6 +21,11 @@ android {
         targetSdk = 35
         versionCode = buildNummer
         versionName = "0.1.$buildNummer"
+
+        // Nur Handy-Prozessoren (ARM): hält die App trotz Texterkennung klein.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -74,6 +79,9 @@ dependencies {
     implementation("androidx.room:room-runtime:$room")
     implementation("androidx.room:room-ktx:$room")
     ksp("androidx.room:room-compiler:$room")
+
+    // Texterkennung für Rezeptfotos: Modell steckt in der App, läuft offline, ohne Google-Konto/Play-Dienste
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation("junit:junit:4.13.2")
     // echte JSON-Umsetzung für Tests auf dem PC (Android liefert sie erst auf dem Gerät)
