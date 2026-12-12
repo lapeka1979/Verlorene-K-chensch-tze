@@ -158,10 +158,11 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
         stift: TextPaint,
         breite: Int = textBreite,
         ausrichtung: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL,
+        zeilenFaktor: Float = 1.15f,
     ): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, stift, breite)
             .setAlignment(ausrichtung)
-            .setLineSpacing(0f, 1.15f)
+            .setLineSpacing(0f, zeilenFaktor)
             .setIncludePad(false)
             .build()
 
@@ -282,26 +283,7 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
 
         if (edition == Edition.PRACHT && fotos.isNotEmpty()) foto(s, fotos.first(), messen)
 
-        s.block(layout("ZUTATEN · FÜR ${r.portionen} ${if (r.portionen == 1) "PERSON" else "PERSONEN"}", abschnittStift), 8f)
-        val ueberschriftStift = stift(kursivSchrift, textStift.textSize + 1f, if (edition == Edition.PRACHT) rot else tinte)
-        d.zutaten.sortedBy { it.position }.forEachIndexed { i, z ->
-            if (z.istUeberschrift) {
-                if (i > 0) s.abstand(8f)
-                s.block(layout(z.name, ueberschriftStift), 4f)
-                return@forEachIndexed
-            }
-            val menge = listOfNotNull(z.menge?.let { mengeSchreiben(it) }, z.einheit.ifBlank { null }).joinToString(" ")
-            val text = SpannableStringBuilder()
-            if (edition == Edition.KUECHE) text.append("☐  ")
-            if (menge.isNotEmpty()) {
-                val anfang = text.length
-                text.append(menge)
-                text.setSpan(ForegroundColorSpan(rot), anfang, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text.append("   ")
-            }
-            text.append(z.name)
-            s.block(layout(text, textStift, breite = textBreite - 12), 3f, x = rand + 12f)
-        }
+        zutaten(s, d)
 
         garangabe(r)?.let {
             s.abstand(10f)
@@ -337,6 +319,113 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
                 s.abstand(8f)
                 foto(s, datei, messen, maxH = hoehe - unten - s.y - 20f)
             }
+        }
+    }
+
+    // ------------------------------------------------------------ Zutaten (immer auf einer Seite)
+
+    private class ZutatPosten(val layout: StaticLayout, val vor: Float, val nach: Float, val istKopf: Boolean = false) {
+        val hoehe: Float get() = vor + layout.height + nach
+    }
+
+    private val einzug = 12f
+    private val spaltenLuecke = 18f
+
+    private fun spaltenBreite(spalten: Int): Int =
+        if (spalten == 1) textBreite - einzug.toInt() else ((textBreite - einzug - spaltenLuecke) / 2).toInt()
+
+    /** Zutaten als einzelne Zeilen, in der Größe [skala] (1 = normal) gesetzt. */
+    private fun zutatenPosten(d: RezeptMitZutaten, skala: Float, breite: Int): List<ZutatPosten> {
+        val text = TextPaint(textStift).apply { textSize = textStift.textSize * skala }
+        val ueberschrift = stift(kursivSchrift, text.textSize + 1f, if (edition == Edition.PRACHT) rot else tinte)
+        val zeilen = if (skala < 0.95f) 1.04f else 1.15f
+        return d.zutaten.sortedBy { it.position }.mapIndexed { i, z ->
+            if (z.istUeberschrift) {
+                ZutatPosten(layout(z.name, ueberschrift, breite, zeilenFaktor = zeilen), if (i > 0) 8f * skala else 0f, 4f * skala, istKopf = true)
+            } else {
+                val menge = listOfNotNull(z.menge?.let { mengeSchreiben(it) }, z.einheit.ifBlank { null }).joinToString(" ")
+                val t = SpannableStringBuilder()
+                if (edition == Edition.KUECHE) t.append("☐  ")
+                if (menge.isNotEmpty()) {
+                    val anfang = t.length
+                    t.append(menge)
+                    t.setSpan(ForegroundColorSpan(rot), anfang, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    t.append("   ")
+                }
+                t.append(z.name)
+                ZutatPosten(layout(t, text, breite, zeilenFaktor = zeilen), 0f, 3f * skala)
+            }
+        }
+    }
+
+    /** Wo die zweite Spalte beginnt: möglichst gleich hohe Spalten, keine Zwischenüberschrift allein am Spaltenende. */
+    private fun teilung(posten: List<ZutatPosten>): Int {
+        if (posten.size < 2) return posten.size
+        val gesamt = posten.sumOf { it.hoehe.toDouble() }.toFloat()
+        var besteK = posten.size
+        var besteH = Float.MAX_VALUE
+        var links = 0f
+        for (k in 1 until posten.size) {
+            links += posten[k - 1].hoehe
+            val h = maxOf(links, gesamt - links)
+            if (h < besteH) { besteH = h; besteK = k }
+        }
+        // Zwischenüberschrift nicht als letzte Zeile der ersten Spalte
+        if (besteK > 1 && posten[besteK - 1].istKopf) besteK--
+        return besteK
+    }
+
+    private fun blockHoehe(posten: List<ZutatPosten>, spalten: Int): Float {
+        if (spalten == 1) return posten.sumOf { it.hoehe.toDouble() }.toFloat()
+        val k = teilung(posten)
+        return maxOf(posten.take(k).sumOf { it.hoehe.toDouble() }, posten.drop(k).sumOf { it.hoehe.toDouble() }).toFloat()
+    }
+
+    /**
+     * Die Zutatenliste läuft nie über zwei Seiten: Passt sie nicht mehr auf die aktuelle Seite,
+     * wird sie etwas enger oder zweispaltig gesetzt oder beginnt auf einer neuen Seite;
+     * notfalls wird die Schrift so weit verkleinert, bis sie auf eine Seite passt.
+     */
+    private fun zutaten(s: Schreiber, d: RezeptMitZutaten) {
+        val r = d.rezept
+        val kopf = layout("ZUTATEN · FÜR ${r.portionen} ${if (r.portionen == 1) "PERSON" else "PERSONEN"}", abschnittStift)
+        val kopfH = kopf.height + 8f
+        class Satz(val skala: Float, val spalten: Int) {
+            val posten = zutatenPosten(d, skala, spaltenBreite(spalten))
+            val hoehe = kopfH + blockHoehe(posten, spalten)
+        }
+        val hierVersuche = listOf(1f to 1, 0.92f to 1, 0.85f to 1, 1f to 2, 0.9f to 2)
+        val seitenVersuche = listOf(1f to 1, 0.92f to 1, 1f to 2, 0.9f to 2, 0.8f to 2, 0.7f to 2, 0.62f to 2, 0.55f to 2)
+        val rest = hoehe - unten - s.y
+        val ganzeSeite = (hoehe - unten - oben).toFloat()
+        var satz = hierVersuche.asSequence().map { Satz(it.first, it.second) }.firstOrNull { it.hoehe <= rest }
+        if (satz == null) {
+            if (s.y > oben + 1) s.neueSeite()
+            val versuche = seitenVersuche.map { Satz(it.first, it.second) }
+            satz = versuche.firstOrNull { it.hoehe <= ganzeSeite } ?: versuche.last()
+        }
+        s.block(kopf, 8f)
+        val y0 = s.y
+        val x0 = rand + einzug
+        fun spalte(liste: List<ZutatPosten>, x: Float): Float {
+            var y = y0
+            liste.forEach { p ->
+                y += p.vor
+                s.leinwand?.let { c ->
+                    c.save()
+                    c.translate(x, y)
+                    p.layout.draw(c)
+                    c.restore()
+                }
+                y += p.layout.height + p.nach
+            }
+            return y
+        }
+        s.y = if (satz.spalten == 1) {
+            spalte(satz.posten, x0)
+        } else {
+            val k = teilung(satz.posten)
+            maxOf(spalte(satz.posten.take(k), x0), spalte(satz.posten.drop(k), x0 + spaltenBreite(2) + spaltenLuecke))
         }
     }
 

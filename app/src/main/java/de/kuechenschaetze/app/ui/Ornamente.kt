@@ -202,7 +202,12 @@ fun CinarBaum(
     modifier: Modifier = Modifier,
     farben: List<Color> = listOf(GoldDunkel, Gold, GoldHell),
     schattenFarbe: Color = praegeschatten(0.45f),
+    kessel: Boolean = design.kessel,
 ) {
+    if (kessel) {
+        Zauberkessel(modifier, farben, schattenFarbe)
+        return
+    }
     Spacer(
         modifier.drawWithCache {
             val w = size.width
@@ -285,6 +290,86 @@ fun CinarBaum(
             }
         }
     )
+}
+
+/** Wahrzeichen des Zauberbuchs: ein Kessel über kleinen Flammen, dessen Dampf zu Sternen wird. */
+@Composable
+fun Zauberkessel(
+    modifier: Modifier = Modifier,
+    farben: List<Color> = listOf(GoldDunkel, Gold, GoldHell),
+    schattenFarbe: Color = praegeschatten(0.45f),
+) {
+    Spacer(
+        modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            fun o(x: Float, y: Float) = Offset(x * w, y * h)
+            val (dunkel, mittel, hell) = Triple(farben[0], farben[1], farben[2])
+            val bauch = Path().apply {
+                moveTo(w * 0.20f, h * 0.56f)
+                cubicTo(w * 0.17f, h * 0.76f, w * 0.31f, h * 0.89f, w * 0.50f, h * 0.89f)
+                cubicTo(w * 0.69f, h * 0.89f, w * 0.83f, h * 0.76f, w * 0.80f, h * 0.56f)
+                close()
+            }
+            val metall = Brush.horizontalGradient(listOf(dunkel, mittel, hell, mittel, dunkel), w * 0.18f, w * 0.82f)
+            val dampf = listOf(
+                listOf(o(0.50f, 0.52f), o(0.42f, 0.45f), o(0.58f, 0.39f), o(0.49f, 0.33f), o(0.41f, 0.27f), o(0.55f, 0.22f), o(0.48f, 0.16f)),
+                listOf(o(0.40f, 0.53f), o(0.32f, 0.47f), o(0.44f, 0.41f), o(0.37f, 0.35f), o(0.31f, 0.30f), o(0.38f, 0.24f)),
+                listOf(o(0.60f, 0.53f), o(0.68f, 0.47f), o(0.56f, 0.41f), o(0.63f, 0.35f), o(0.69f, 0.30f), o(0.62f, 0.24f)),
+            ).map { punkte ->
+                Path().apply {
+                    moveTo(punkte[0].x, punkte[0].y)
+                    var i = 1
+                    while (i + 1 < punkte.size) {
+                        quadraticTo(punkte[i].x, punkte[i].y, punkte[i + 1].x, punkte[i + 1].y)
+                        i += 2
+                    }
+                }
+            }
+            val sterne = listOf(
+                Triple(0.36f, 0.17f, 0.030f), Triple(0.50f, 0.08f, 0.040f), Triple(0.64f, 0.18f, 0.026f),
+                Triple(0.43f, 0.04f, 0.018f), Triple(0.59f, 0.03f, 0.016f), Triple(0.29f, 0.08f, 0.016f),
+            ).map { (x, y, r) -> stern(Offset(x * w, y * h), r * w) }
+            val flammen = Path().apply {
+                moveTo(w * 0.42f, h * 0.99f)
+                cubicTo(w * 0.40f, h * 0.94f, w * 0.46f, h * 0.92f, w * 0.44f, h * 0.88f)
+                cubicTo(w * 0.49f, h * 0.92f, w * 0.50f, h * 0.95f, w * 0.48f, h * 0.99f)
+                close()
+                moveTo(w * 0.52f, h * 0.99f)
+                cubicTo(w * 0.50f, h * 0.93f, w * 0.57f, h * 0.91f, w * 0.55f, h * 0.86f)
+                cubicTo(w * 0.61f, h * 0.91f, w * 0.60f, h * 0.95f, w * 0.58f, h * 0.99f)
+                close()
+            }
+            val dampfStrich = Stroke(w * 0.013f, cap = StrokeCap.Round)
+            val beinStrich = Stroke(w * 0.03f, cap = StrokeCap.Round)
+            val randStrich = Stroke(w * 0.012f)
+            onDrawBehind {
+                dampf.forEachIndexed { i, p -> drawPath(p, hell.copy(alpha = if (i == 0) 0.8f else 0.55f), style = dampfStrich) }
+                sterne.forEach { drawPath(it, hell) }
+                drawPath(flammen, hell.copy(alpha = 0.9f))
+                drawLine(dunkel, o(0.29f, 0.84f), o(0.24f, 0.97f), beinStrich.width, StrokeCap.Round)
+                drawLine(dunkel, o(0.71f, 0.84f), o(0.76f, 0.97f), beinStrich.width, StrokeCap.Round)
+                translate(w * 0.008f, w * 0.01f) { drawPath(bauch, schattenFarbe) }
+                drawPath(bauch, metall)
+                drawPath(bauch, dunkel, style = randStrich)
+                // Henkel
+                drawArc(dunkel, 150f, 120f, false, o(0.10f, 0.50f), androidx.compose.ui.geometry.Size(w * 0.14f, h * 0.10f), style = beinStrich)
+                drawArc(dunkel, 270f, 120f, false, o(0.76f, 0.50f), androidx.compose.ui.geometry.Size(w * 0.14f, h * 0.10f), style = beinStrich)
+                // Rand oben
+                drawOval(dunkel, o(0.16f, 0.515f), androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.10f))
+                drawOval(mittel, o(0.16f, 0.515f), androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.10f), style = randStrich)
+                drawOval(hell.copy(alpha = 0.45f), o(0.22f, 0.535f), androidx.compose.ui.geometry.Size(w * 0.56f, h * 0.06f))
+            }
+        }
+    )
+}
+
+private fun stern(c: Offset, r: Float): Path = Path().apply {
+    val k = r * 0.28f
+    moveTo(c.x, c.y - r)
+    lineTo(c.x + k, c.y - k); lineTo(c.x + r, c.y); lineTo(c.x + k, c.y + k)
+    lineTo(c.x, c.y + r); lineTo(c.x - k, c.y + k); lineTo(c.x - r, c.y); lineTo(c.x - k, c.y - k)
+    close()
 }
 
 private fun DrawScope.blattZeichnen(b: Blatt, farbe: Color) {

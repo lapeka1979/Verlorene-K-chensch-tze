@@ -34,6 +34,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -46,7 +49,7 @@ enum class Kapitel(
     val geplant: List<String>,
 ) {
     REZEPTE(
-        "I", "Rezepte", "Familienrezepte sammeln und bewahren", 3,
+        "I", "Rezepte", "Familienrezepte bewahren", 3,
         listOf(
             "Rezepte anlegen, ansehen und bearbeiten",
             "Originalrezepte schützen, Änderungen nur mit doppelter Bestätigung",
@@ -54,7 +57,7 @@ enum class Kapitel(
         ),
     ),
     RECHNER(
-        "II", "Zutatenrechner", "Mengen für jede Tischrunde", 4,
+        "II", "Zutatenrechner", "Mengen für jede Runde", 4,
         listOf(
             "Umrechnen nach Personenzahl oder nach einer Zutat",
             "Eier sinnvoll runden (einstellbar)",
@@ -62,31 +65,32 @@ enum class Kapitel(
         ),
     ),
     BILDER(
-        "III", "Bilder & Druck", "Fotos und schöne PDF-Ausgaben", 5,
+        "III", "Bilder & Druck", "Fotos und PDF-Ausgaben", 5,
         listOf(
             "Fotos zu jedem Rezept, nur auf dem Gerät gespeichert",
             "PDF als Prachtedition und als Küchenedition",
         ),
     ),
     TEILEN(
-        "IV", "Teilen & Sichern", "Rezepte als Datei weitergeben", 6,
+        "IV", "Teilen & Sichern", "Als Datei weitergeben", 6,
         listOf(
             "Export und Import als .kuchenschatz-Datei",
             "Prüfung auf doppelte oder geänderte Rezepte vor dem Import",
         ),
     ),
     ABGLEICH(
-        "V", "Abgleich", "Zuhause über die FRITZ!Box abgleichen", 7,
+        "V", "Abgleich", "Über die FRITZ!Box", 7,
         listOf(
             "Nur auf Knopfdruck, nie automatisch",
             "Rot/Grün-Anzeige, ob alle Geräte gleich sind",
         ),
     ),
+    /** Nicht im Inhaltsverzeichnis, sondern dezent über das Zahnrad oben erreichbar. */
     EINSTELLUNGEN(
-        "VI", "Einstellungen", "Aussehen des Buches wählen", 0, emptyList(),
+        "", "Einstellungen", "Aussehen und Schriftgröße", 0, emptyList(),
     ),
     UEBER(
-        "VII", "Über dieses Buch", "Versprechen und Version", 0, emptyList(),
+        "VI", "Über dieses Buch", "Versprechen und Version", 0, emptyList(),
     ),
 }
 
@@ -165,13 +169,23 @@ fun Inhaltsverzeichnis(
     onSchliessen: () -> Unit,
 ) {
     Buchseite {
-        Spacer(Modifier.height(8.dp))
-        Text("Inhalt", style = seitenTitel)
+        Box(Modifier.fillMaxWidth()) {
+            Text("Inhalt", style = seitenTitel, modifier = Modifier.align(Alignment.Center).padding(top = 8.dp))
+            // Einstellungen: dezent als Zahnrad oben rechts
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable { onKapitel(Kapitel.EINSTELLUNGEN) },
+                contentAlignment = Alignment.Center,
+            ) { SymbolBild(Symbol.ZAHNRAD, TinteHell.copy(alpha = 0.8f), groesse = 22.dp) }
+        }
         Spacer(Modifier.height(6.dp))
         OrnamentTrenner(Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(18.dp))
 
-        Kapitel.entries.forEach { kapitel ->
+        Kapitel.entries.filter { it != Kapitel.EINSTELLUNGEN }.forEach { kapitel ->
             KapitelZeile(kapitel, onClick = { onKapitel(kapitel) })
             HorizontalDivider(color = Tinte.copy(alpha = 0.12f))
         }
@@ -213,11 +227,13 @@ private fun KapitelZeile(kapitel: Kapitel, onClick: () -> Unit) {
             )
             Text(
                 kapitel.kurz,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
                     color = TinteHell,
                     fontFamily = BuchSchrift,
                     fontStyle = FontStyle.Italic,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                 ),
             )
         }

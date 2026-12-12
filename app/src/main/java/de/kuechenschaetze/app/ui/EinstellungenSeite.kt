@@ -41,7 +41,7 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
     val context = LocalContext.current
     Buchseite {
         ZurueckKnopf("‹  INHALT", onZurueck)
-        KapitelKopf("Kapitel ${Kapitel.EINSTELLUNGEN.roemisch}", "Einstellungen")
+        KapitelKopf("Rezeptgold", "Einstellungen")
 
         Abschnitt("Schriftgröße")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,6 +91,21 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
             Spacer(Modifier.height(12.dp))
         }
         Spacer(Modifier.height(14.dp))
+        Text(
+            "Als Buch: Zauberbuch",
+            style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        )
+        DesignKarte(
+            d = Designs.ZAUBERBUCH,
+            gewaehlt = Designs.ZAUBERBUCH.id == design.id,
+            onClick = {
+                Einstellungen(context).design = Designs.ZAUBERBUCH.id
+                DesignWahl.ausEinstellungen = true
+                DesignWahl.aktuell = Designs.ZAUBERBUCH
+            },
+        )
+        Spacer(Modifier.height(24.dp))
         Text(
             "Als Buch: besonders gut lesbar",
             style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
@@ -302,7 +317,7 @@ private fun MiniEinband(d: Design) {
                 style = TextStyle(color = d.goldMatt, fontFamily = d.buchSchrift, fontStyle = FontStyle.Italic, fontSize = 18.sp, textAlign = TextAlign.Center),
             )
             Spacer(Modifier.height(24.dp))
-            CinarBaum(Modifier.size(190.dp), farben = listOf(d.goldDunkel, d.gold, d.goldHell), schattenFarbe = Color.Transparent)
+            CinarBaum(Modifier.size(190.dp), farben = listOf(d.goldDunkel, d.gold, d.goldHell), schattenFarbe = Color.Transparent, kessel = d.kessel)
             Spacer(Modifier.height(30.dp))
             Text(d.oeffnenText, style = TextStyle(color = d.goldHell, fontFamily = d.kapitelSchrift, fontSize = 15.sp, letterSpacing = 2.sp))
         }
@@ -326,7 +341,7 @@ private fun MiniInhalt(d: Design) {
                 "III" to "Bilder & Druck",
                 "IV" to "Teilen & Sichern",
                 "V" to "Abgleich",
-                "VI" to "Einstellungen",
+                "VI" to "Über dieses Buch",
             ).forEach { (nummer, titel) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(nummer, modifier = Modifier.width(52.dp), style = TextStyle(color = d.siegelrot, fontFamily = d.kapitelSchrift, fontSize = 22.sp))

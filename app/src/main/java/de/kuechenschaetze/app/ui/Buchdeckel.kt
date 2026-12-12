@@ -219,5 +219,6 @@ internal fun Funken(modifier: Modifier = Modifier) {
 private fun kerzenGlut(): Float = when (design.deckel) {
     DeckelStil.LEDER -> 0.26f
     DeckelStil.NACHT -> 0.12f
+    DeckelStil.ZAUBER -> 0.16f
     else -> 0f
 }

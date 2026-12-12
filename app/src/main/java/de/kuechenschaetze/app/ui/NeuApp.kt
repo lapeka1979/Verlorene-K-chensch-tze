@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.kuechenschaetze.app.daten.KuechenDatenbank
@@ -266,14 +267,14 @@ private fun StartInhalt(o: Oberflaeche, alle: List<RezeptMitZutaten>?, navi: Nav
 internal class MenuePunkt(val symbol: Symbol, val titel: String, val text: String, val ziel: String)
 
 internal val menuePunkte = listOf(
-    MenuePunkt(Symbol.PLUS, "Neues Rezept", "Selbst eintippen, mit Vorlage", Ziele.NEU),
-    MenuePunkt(Symbol.KAMERA, "Rezept erfassen", "Foto, Text oder Teilen aus einer anderen App", Ziele.ERFASSEN),
-    MenuePunkt(Symbol.RECHNER, "Zutatenrechner", "Mengen für jede Tischrunde", Ziele.RECHNER),
+    MenuePunkt(Symbol.PLUS, "Neues Rezept", "Selbst eintippen", Ziele.NEU),
+    MenuePunkt(Symbol.KAMERA, "Rezept erfassen", "Foto oder Text", Ziele.ERFASSEN),
+    MenuePunkt(Symbol.RECHNER, "Zutatenrechner", "Mengen für jede Runde", Ziele.RECHNER),
     MenuePunkt(Symbol.DOKUMENT, "Drucken & PDF", "Pracht- und Küchenedition", "kapitel:BILDER"),
-    MenuePunkt(Symbol.TEILEN, "Teilen & Sichern", "Rezepte als Datei weitergeben und sichern", "kapitel:TEILEN"),
-    MenuePunkt(Symbol.PFEILE, "Abgleich", "Zuhause über die FRITZ!Box", "kapitel:ABGLEICH"),
-    MenuePunkt(Symbol.ZAHNRAD, "Einstellungen", "Aussehen, Schriftgröße", Ziele.EINSTELLUNGEN),
-    MenuePunkt(Symbol.BAUM, "Über Rezeptgold", "Kostenlos, ohne Werbung, ganz offline", "kapitel:UEBER"),
+    MenuePunkt(Symbol.TEILEN, "Teilen & Sichern", "Als Datei weitergeben", "kapitel:TEILEN"),
+    MenuePunkt(Symbol.PFEILE, "Abgleich", "Über die FRITZ!Box", "kapitel:ABGLEICH"),
+    MenuePunkt(Symbol.ZAHNRAD, "Einstellungen", "Aussehen und Schrift", Ziele.EINSTELLUNGEN),
+    MenuePunkt(Symbol.BAUM, "Über Rezeptgold", "Kostenlos und offline", "kapitel:UEBER"),
 )
 
 /** Liste aller Funktionen (Mehr-Menü). */
@@ -298,7 +299,7 @@ internal fun MehrInhalt(navi: Navi) {
             Column(Modifier.weight(1f)) {
                 Text(p.titel, style = nt(if (magazin) 21.sp else 18.sp, fett = true, titel = magazin))
                 Spacer(Modifier.height(2.dp))
-                Text(p.text, style = nt(15.sp, farbe = N.matt))
+                Text(p.text, style = nt(15.sp, farbe = N.matt), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             SymbolBild(Symbol.WEITER, N.matt, groesse = 18.dp)
         }
