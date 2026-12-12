@@ -90,18 +90,32 @@ private val standardKategorien = listOf(
 
 /** Kapitel I: Liste, Ansicht und Bearbeiten der Rezepte. */
 @Composable
-fun RezepteKapitel(onZurueck: () -> Unit) {
+fun RezepteKapitel(
+    onZurueck: () -> Unit,
+    /** Wo das Kapitel beginnt (z. B. „neu“, „erfassen“, „bearbeiten:5“); moderne Oberflächen springen direkt hinein. */
+    startOrt: String = LISTE,
+    /** Gesetzt von modernen Oberflächen: zeigt ein Rezept in deren eigener Rezeptseite. */
+    onAnsicht: ((Long) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val dao = remember(context) { KuechenDatenbank.get(context).rezepte() }
     val bilder = remember(context) { BildSpeicher(context) }
     val scope = rememberCoroutineScope()
-    var ort by rememberSaveable { mutableStateOf(LISTE) }
+    var ort by rememberSaveable { mutableStateOf(startOrt) }
+    fun geheZu(ziel: String) {
+        val zielId = ziel.substringAfter(":", "").toLongOrNull()
+        when {
+            onAnsicht != null && ziel.startsWith("ansicht:") && zielId != null -> onAnsicht(zielId)
+            startOrt != LISTE && ziel == LISTE -> onZurueck()
+            else -> ort = ziel
+        }
+    }
     // Erfassen per Foto/Text: Zustand bleibt, solange das Kapitel offen ist
     val erfassen = remember(context) { ErfassenZustand(ErfassenZustand.ordner(context)) }
     var erkannt by remember { mutableStateOf<ErkanntesRezept?>(null) }
     DisposableEffect(Unit) { onDispose { erfassen.leeren() } }
     // Aus einer anderen App geteilt → gleich zum Erfassen
-    LaunchedEffect(Eingang.geteilt) { if (Eingang.geteilt != null) ort = "erfassen" }
+    LaunchedEffect(Eingang.geteilt) { if (Eingang.geteilt != null) geheZu("erfassen") }
 
     Crossfade(targetState = ort, animationSpec = tween(350), label = "Rezepte") { ziel ->
         val art = ziel.substringBefore(":")
@@ -110,12 +124,12 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
             art == "ansicht" && id != null -> RezeptAnsicht(
                 dao = dao,
                 id = id,
-                onZurueck = { ort = LISTE },
-                onBearbeiten = { ort = "bearbeiten:$id" },
-                onKopie = { ort = "kopie:$id" },
-                onRechner = { ort = "rechner:$id" },
+                onZurueck = { geheZu(LISTE) },
+                onBearbeiten = { geheZu("bearbeiten:$id") },
+                onKopie = { geheZu("kopie:$id") },
+                onRechner = { geheZu("rechner:$id") },
                 onLoeschen = { uid ->
-                    ort = LISTE
+                    geheZu(LISTE)
                     scope.launch {
                         dao.loeschen(id)
                         withContext(Dispatchers.IO) { bilder.loeschen(uid) }
@@ -126,15 +140,15 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
             art == "rechner" && id != null -> RechnerSeite(
                 id = id,
                 zurueckText = "‹  ZUM REZEPT",
-                onZurueck = { ort = "ansicht:$id" },
+                onZurueck = { geheZu("ansicht:$id") },
             )
 
             art == "erfassen" -> RezeptErfassen(
                 zustand = erfassen,
-                onZurueck = { ort = LISTE },
+                onZurueck = { geheZu(LISTE) },
                 onAuswerten = {
                     erkannt = it
-                    ort = "erkannt"
+                    geheZu("erkannt")
                 },
             )
 
@@ -145,41 +159,41 @@ fun RezepteKapitel(onZurueck: () -> Unit) {
                 entwurf = if (art == "erkannt") erkannt else null,
                 onFertig = { neueId ->
                     when {
-                        art != "erkannt" -> ort = "ansicht:$neueId"
+                        art != "erkannt" -> geheZu("ansicht:$neueId")
                         erfassen.stapelLaeuft -> {
                             // Stapel: gleich das nächste Foto
                             erfassen.stapel.removeFirstOrNull()
                             erfassen.stapelGespeichert++
                             erfassen.nachDemSpeichern()
-                            ort = "erfassen"
+                            geheZu("erfassen")
                         }
                         else -> {
                             erfassen.nachDemSpeichern()
-                            ort = "ansicht:$neueId"
+                            geheZu("ansicht:$neueId")
                         }
                     }
                 },
                 onAbbrechen = {
                     if (art == "erkannt") {
                         erfassen.stapelLaeuft = false // Stapel pausiert, „Weiter“ macht mit diesem Foto weiter
-                        ort = "erfassen"
+                        geheZu("erfassen")
                     } else {
-                        ort = if (id != null) "ansicht:$id" else LISTE
+                        geheZu(if (id != null) "ansicht:$id" else LISTE)
                     }
                 },
                 onUeberspringen = {
                     erfassen.stapel.removeFirstOrNull()
                     erfassen.nachDemSpeichern()
-                    ort = "erfassen"
+                    geheZu("erfassen")
                 },
             )
 
             else -> RezeptListe(
                 dao = dao,
                 onZurueck = onZurueck,
-                onOeffnen = { ort = "ansicht:$it" },
-                onNeu = { ort = "neu" },
-                onErfassen = { ort = "erfassen" },
+                onOeffnen = { geheZu("ansicht:$it") },
+                onNeu = { geheZu("neu") },
+                onErfassen = { geheZu("erfassen") },
             )
         }
     }
@@ -943,7 +957,7 @@ internal fun ZurueckKnopf(text: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth()) {
         TextButton(onClick = onClick) {
             Text(
-                text,
+                if (design.oberflaeche != null) "‹  Zurück" else text,
                 style = TextStyle(color = Tinte, fontFamily = KapitelSchrift, fontSize = 13.sp, letterSpacing = 2.sp),
             )
         }
@@ -1031,23 +1045,24 @@ internal fun PergamentKnopf(
     modifier: Modifier = Modifier,
     betont: Boolean = false,
 ) {
-    val form = RoundedCornerShape(3.dp)
+    val modern = design.oberflaeche != null
+    val form = RoundedCornerShape(if (modern) 14.dp else 3.dp)
     Box(
         modifier = modifier
             .clip(form)
             .background(if (betont) Siegelrot else Color.Transparent)
-            .border(1.dp, if (betont) Siegelrot else Tinte.copy(alpha = 0.7f), form)
+            .border(1.dp, if (betont) Siegelrot else Tinte.copy(alpha = if (modern) 0.25f else 0.7f), form)
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .padding(horizontal = 18.dp, vertical = if (modern) 14.dp else 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             style = TextStyle(
-                color = if (betont) PergamentHell else Tinte,
+                color = if (betont) (if (modern) design.aufAkzent else PergamentHell) else Tinte,
                 fontFamily = KapitelSchrift,
-                fontSize = 13.sp,
-                letterSpacing = 1.5.sp,
+                fontSize = if (modern) 14.sp else 13.sp,
+                letterSpacing = if (modern) 0.5.sp else 1.5.sp,
                 textAlign = TextAlign.Center,
             ),
         )
@@ -1067,8 +1082,13 @@ internal fun PergamentDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .pergamentTextur()
-                .border(1.dp, GoldDunkel)
+                .then(
+                    if (design.oberflaeche != null) {
+                        Modifier.clip(RoundedCornerShape(24.dp)).background(PergamentHell)
+                    } else {
+                        Modifier.pergamentTextur().border(1.dp, GoldDunkel)
+                    },
+                )
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

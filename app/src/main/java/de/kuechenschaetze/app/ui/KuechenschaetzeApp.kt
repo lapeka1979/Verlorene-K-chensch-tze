@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 
 @Composable
@@ -83,6 +86,30 @@ fun KuechenschaetzeApp() {
       CompositionLocalProvider(LocalDensity provides Density(dichte.density, schrift)) {
       // Beim Designwechsel alles frisch zeichnen (Texturen werden zwischengespeichert)
       key(aktuellesDesign.id) {
+        // Statusleiste: dunkle Symbole auf hellen Designs
+        val view = LocalView.current
+        SideEffect {
+            activity?.window?.let { w ->
+                WindowCompat.getInsetsController(w, view).apply {
+                    isAppearanceLightStatusBars = !aktuellesDesign.dunkel
+                    isAppearanceLightNavigationBars = !aktuellesDesign.dunkel
+                }
+            }
+        }
+        val oberflaeche = aktuellesDesign.oberflaeche
+        if (oberflaeche != null) {
+            ModerneApp(oberflaeche)
+        } else {
+        // Gerade in den Einstellungen gewechselt: Buch gleich wieder bei den Einstellungen öffnen
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            if (DesignWahl.ausEinstellungen) {
+                DesignWahl.ausEinstellungen = false
+                phase = "buch"
+                buchOffen = true
+                aufklappen.snapTo(1f)
+                kapitel = Kapitel.EINSTELLUNGEN
+            }
+        }
         BackHandler(enabled = buchOffen) {
             if (kapitel != null) kapitel = null else schliessen()
         }
@@ -152,6 +179,7 @@ fun KuechenschaetzeApp() {
                     },
                 )
             }
+        }
         }
         }
       }

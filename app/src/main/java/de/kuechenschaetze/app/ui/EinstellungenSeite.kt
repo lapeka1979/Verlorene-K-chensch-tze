@@ -62,14 +62,37 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
 
         Abschnitt("Design")
         Text(
-            "Jede Karte zeigt Einband und Inhaltsseite des Designs. Antippen, und das ganze Buch sieht sofort so aus. Deine Rezepte bleiben dabei unverändert.",
+            "Antippen, und die App sieht sofort so aus. Deine Rezepte bleiben dabei unverändert. Die Buch-Designs zeigen Einband und Inhaltsseite.",
             style = fliesstext.copy(fontSize = 16.sp, lineHeight = 22.sp, color = TinteHell),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
 
         Text(
-            "Besonders gut lesbar",
+            "Neue Oberflächen",
+            style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            "Eigener Aufbau mit eigener Startseite, Rezeptseite und Kochmodus.",
+            style = fliesstext.copy(fontSize = 15.sp, lineHeight = 20.sp, color = TinteHell),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        )
+        Designs.oberflaechen.forEach { d ->
+            OberflaechenKarte(
+                d = d,
+                gewaehlt = d.id == design.id,
+                onClick = {
+                    Einstellungen(context).design = d.id
+                    DesignWahl.ausEinstellungen = true
+                    DesignWahl.aktuell = d
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "Als Buch: besonders gut lesbar",
             style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
@@ -79,6 +102,7 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
                 gewaehlt = d.id == design.id,
                 onClick = {
                     Einstellungen(context).design = d.id
+                    DesignWahl.ausEinstellungen = true
                     DesignWahl.aktuell = d
                 },
             )
@@ -86,7 +110,7 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "Weitere Designs",
+            "Als Buch: weitere Designs",
             style = TextStyle(color = Siegelrot, fontFamily = KapitelSchrift, fontSize = 17.sp),
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
@@ -96,6 +120,7 @@ fun EinstellungenKapitel(onZurueck: () -> Unit) {
                 gewaehlt = d.id == design.id,
                 onClick = {
                     Einstellungen(context).design = d.id
+                    DesignWahl.ausEinstellungen = true
                     DesignWahl.aktuell = d
                 },
             )
@@ -141,6 +166,93 @@ private fun DesignKarte(d: Design, gewaehlt: Boolean, onClick: () -> Unit) {
                     Text("✓", style = TextStyle(color = PergamentHell, fontSize = 15.sp, textAlign = TextAlign.Center))
                 }
             }
+        }
+    }
+}
+
+/** Vorschau einer modernen Oberfläche: kleine Startseite in deren Farben und Schrift. */
+@Composable
+private fun OberflaechenKarte(d: Design, gewaehlt: Boolean, onClick: () -> Unit) {
+    val form = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(form)
+            .background(Tinte.copy(alpha = 0.05f))
+            .border(if (gewaehlt) 2.5.dp else 1.dp, if (gewaehlt) Siegelrot else Tinte.copy(alpha = 0.2f), form)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Miniatur(breite = 84.dp) { MiniOberflaeche(d) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(d.name, style = TextStyle(color = Tinte, fontFamily = KapitelSchrift, fontSize = 18.sp))
+            Text(d.beschreibung, style = TextStyle(color = TinteHell, fontFamily = BuchSchrift, fontSize = 14.sp, lineHeight = 18.sp))
+            Text(d.schriftenHinweis, style = TextStyle(color = TinteHell, fontFamily = d.buchSchrift, fontSize = 13.sp), modifier = Modifier.padding(top = 4.dp))
+        }
+        if (gewaehlt) {
+            Box(Modifier.size(26.dp).clip(CircleShape).background(Siegelrot), contentAlignment = Alignment.Center) {
+                Text("✓", style = TextStyle(color = design.aufAkzent, fontSize = 15.sp, textAlign = TextAlign.Center))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniOberflaeche(d: Design) {
+    val o = d.oberflaeche
+    val farben = listOf(Color(0xFFE2A64A), Color(0xFFE47A4F), Color(0xFFA76A8C), Color(0xFF93A86B))
+    val dunkelGrund = d.dunkel
+    Column(Modifier.fillMaxSize().background(d.pergament).padding(horizontal = 26.dp, vertical = 34.dp)) {
+        Text(
+            if (o == Oberflaeche.KOCHMODUS) "Was kochst du?" else "Rezeptgold",
+            maxLines = 1,
+            style = TextStyle(color = d.tinte, fontFamily = d.titelSchrift, fontWeight = FontWeight.Bold, fontSize = 38.sp),
+        )
+        Spacer(Modifier.height(18.dp))
+        Box(
+            Modifier.fillMaxWidth().height(if (o == Oberflaeche.SUCHE) 70.dp else 56.dp).clip(RoundedCornerShape(18.dp))
+                .background(d.pergamentHell).border(2.dp, if (o == Oberflaeche.SUCHE) d.tinte else d.pergamentRand, RoundedCornerShape(18.dp)),
+        )
+        Spacer(Modifier.height(22.dp))
+        when (o) {
+            Oberflaeche.KUECHENHELFER, Oberflaeche.KACHELN, Oberflaeche.REGALE -> {
+                repeat(2) { zeile ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        repeat(2) { sp ->
+                            val f = if (o == Oberflaeche.KACHELN) listOf(Color(0xFFFDE7B0), Color(0xFFD6E6F7), Color(0xFFDDEFD6), Color(0xFFF6D4CF))[zeile * 2 + sp]
+                            else farben[zeile * 2 + sp]
+                            Box(Modifier.weight(1f).height(170.dp).clip(RoundedCornerShape(24.dp)).background(f))
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+            else -> repeat(5) { i ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (o != Oberflaeche.LISTE) {
+                        Box(
+                            Modifier.size(64.dp).clip(if (o == Oberflaeche.SCHWARZGOLD || o == Oberflaeche.FAMILIE) CircleShape else RoundedCornerShape(16.dp))
+                                .background(farben[i % farben.size]),
+                        )
+                        Spacer(Modifier.width(16.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth(0.8f).height(16.dp).clip(RoundedCornerShape(8.dp)).background(d.tinte.copy(alpha = 0.8f)))
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.fillMaxWidth(0.5f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(d.tinteHell.copy(alpha = 0.6f)))
+                    }
+                    if (o == Oberflaeche.KOCHMODUS) Box(Modifier.size(48.dp).clip(CircleShape).background(d.siegelrot))
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (o == Oberflaeche.EINHAND || o == Oberflaeche.KUECHENHELFER || o == Oberflaeche.SCHWARZGOLD || o == Oberflaeche.REGALE || o == Oberflaeche.FAMILIE) {
+            Box(
+                Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(20.dp))
+                    .background(if (o == Oberflaeche.EINHAND) d.siegelrot else if (dunkelGrund) d.pergamentHell else d.pergamentRand),
+            )
         }
     }
 }
