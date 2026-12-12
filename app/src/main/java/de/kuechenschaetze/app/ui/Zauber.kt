@@ -167,9 +167,40 @@ private class Funkenwerk(anzahl: Int, seed: Int) {
 /* ---------- Das Zauberbuch ---------- */
 
 private const val SEITEN = 4
-private const val UMBLAETTERN_AB = 5.2f
-private const val UMBLAETTERN_TAKT = 6.5f
-private const val UMBLAETTERN_DAUER = 1.5f
+
+/* Nach dem Aufschlagen wiederholt sich eine Runde: Der Zauberstab schreibt acht Zeilen,
+ * fährt zur Blattecke, blättert die beschriebene Seite um und kehrt zur ersten Zeile zurück. */
+private const val RUNDE_AB = 3.0f
+private const val RUNDE = 6.5f
+private const val ZEILEN = 8
+private const val ZEILE_DAUER = 0.45f
+private const val SCHREIBEN_BIS = ZEILEN * ZEILE_DAUER // 3,6 s
+private const val BLAETTERN_AB = 4.2f
+private const val BLAETTERN_DAUER = 1.5f
+
+/** Zeit innerhalb der laufenden Runde, oder -1 vor der ersten Runde. */
+private fun runde(t: Float) = if (t < RUNDE_AB) -1f else (t - RUNDE_AB) % RUNDE
+
+/** Wie viele Zeilen auf der rechten Seite schon geschrieben sind (0..8, mit Bruchteil). */
+private fun geschrieben(t: Float): Float {
+    val c = runde(t)
+    return when {
+        c < 0f -> 0f
+        c < SCHREIBEN_BIS -> {
+            val z = (c / ZEILE_DAUER).toInt()
+            z + (((c - z * ZEILE_DAUER) / ZEILE_DAUER) / 0.78f).coerceAtMost(1f)
+        }
+        c < BLAETTERN_AB -> ZEILEN.toFloat()
+        else -> 0f
+    }
+}
+
+/** Lage einer Schriftzeile in Anteilen des rechten Blatts: Anfang x, Länge, Höhe y. */
+private fun zeile(z: Int): Triple<Float, Float, Float> {
+    val x0 = if (z < 2) 0.36f else 0.14f
+    val laenge = if (z % 4 == 3) 0.4f else 0.72f - (if (z < 2) 0.22f else 0f)
+    return Triple(x0, laenge, 0.17f + z * 0.095f)
+}
 
 /** Winkel des Deckels in Grad: 0 = zu, 180 = ganz aufgeschlagen. */
 private fun deckelWinkel(t: Float) = 180f * sanft(teil(t, 0.7f, 2.5f))
@@ -183,8 +214,9 @@ private fun seitenWinkel(i: Int, t: Float): Float {
 
 /** Winkel der Seite, die sich danach immer wieder von selbst umblättert (-1 = keine). */
 private fun blaetterWinkel(t: Float): Float {
-    if (t < UMBLAETTERN_AB) return -1f
-    val u = ((t - UMBLAETTERN_AB) % UMBLAETTERN_TAKT) / UMBLAETTERN_DAUER
+    val c = runde(t)
+    if (c < BLAETTERN_AB) return -1f
+    val u = (c - BLAETTERN_AB) / BLAETTERN_DAUER
     return if (u >= 1f) -1f else 172f * sanft(u)
 }
 
@@ -204,7 +236,7 @@ fun ZauberbuchEmblem(
 ) {
     val (dunkel, mittel, hell) = Triple(farben[0], farben[1], farben[2])
     val werk = remember { Funkenwerk(120, 7).apply { bremse = 0.8f } }
-    val takt = remember { floatArrayOf(0f, -1f) }
+    val takt = remember { floatArrayOf(0f, -1f, 0f, 0f, 0f) } // Funkentakt, letzte Spitze x/y, Stabtakt, letzte Zeit
     val zeit = bildZeit(animiert, fest = 4.2f) { t, dt ->
         val offen = buchOffen(t)
         val blatt = blaetterWinkel(t)
@@ -222,6 +254,33 @@ fun ZauberbuchEmblem(
                 )
             }
         }
+        // Zauberstab: Spur aus Funken, je schneller er sich bewegt, desto mehr
+        val spitze = stabImRaum(t)
+        if (takt[1] >= 0f) {
+            val dx = spitze.x - takt[1]
+            val dy = spitze.y - takt[2]
+            val weg = sqrt(dx * dx + dy * dy)
+            val schreibt = geschrieben(t).let { it > 0f && it < ZEILEN }
+            takt[3] += weg * 260f + dt * (if (schreibt) 22f else 5f)
+            while (takt[3] >= 1f) {
+                takt[3] -= 1f
+                werk.spruehe(
+                    spitze.x, spitze.y, -dx / dt.coerceAtLeast(0.001f) * 0.08f, if (schreibt) 0.02f else -0.03f,
+                    0.04f, if (schreibt) 0.25f else -0.04f, if (schreibt) 0.7f else 1.1f, if (schreibt) 0.008f else 0.011f,
+                )
+            }
+        }
+        // Tippen auf den Deckel: Funkenkranz
+        if (takt[4] < 0.62f && t >= 0.62f) {
+            repeat(36) {
+                val wk = werk.zufall(0f, TAU)
+                val v = werk.zufall(0.2f, 0.45f)
+                werk.spruehe(spitze.x, spitze.y, cos(wk) * v, sin(wk) * v * 0.7f - 0.1f, 0.02f, 0.1f, 1.2f, 0.013f)
+            }
+        }
+        takt[1] = spitze.x
+        takt[2] = spitze.y
+        takt[4] = t
         werk.schritt(dt)
     }
 
@@ -300,8 +359,128 @@ fun ZauberbuchEmblem(
                 listOf(Triple(0.42f, 0.30f, 0.020f), Triple(0.55f, 0.22f, 0.026f), Triple(0.62f, 0.34f, 0.016f), Triple(0.48f, 0.14f, 0.014f))
                     .forEach { (x, y, r) -> drawPath(stern(Offset(x * size.width, y * size.height), r * size.width), hell) }
             }
+            tippRing(t, hell)
+            buchStab(t, dunkel, mittel, hell, schattenFarbe)
         }
     }
+}
+
+/* ---------- Der Zauberstab am Buch ---------- */
+
+private const val B_MITTE = 0.5f
+private const val B_BREIT = 0.34f
+private const val B_HOCH = 0.44f
+private const val B_OBEN = 0.40f
+
+/** Punkt auf dem rechten Blatt (Anteile des Blatts) in Buch-Koordinaten. */
+private fun aufSeite(x: Float, y: Float) = Offset(B_MITTE + B_BREIT * x, B_OBEN + B_HOCH * y)
+
+private fun linie(a: Offset, b: Offset, u: Float) = Offset(mix(a.x, b.x, u), mix(a.y, b.y, u))
+
+/** Weg der Stabspitze in Buch-Koordinaten (vor Neigung und Verschiebung). */
+private fun stabImBuch(t: Float): Offset {
+    val tippen = aufSeite(0.5f, 0.5f)
+    val schweben = Offset(0.84f, 0.2f)
+    val ersteZeile = aufSeite(zeile(0).first, zeile(0).third)
+    val c = runde(t)
+    return when {
+        // heranfliegen auf einem Bogen
+        t < 0.55f -> {
+            val u = sanft(teil(t, 0f, 0.55f))
+            val a = Offset(1.2f, -0.15f)
+            val k = Offset(1.0f, 0.62f)
+            val v = 1f - u
+            Offset(v * v * a.x + 2 * v * u * k.x + u * u * tippen.x, v * v * a.y + 2 * v * u * k.y + u * u * tippen.y)
+        }
+        // antippen
+        t < 0.8f -> Offset(tippen.x, tippen.y + 0.025f * sin(teil(t, 0.55f, 0.8f) * PI.toFloat()))
+        // aufsteigen und kreisen, während das Buch aufgeht
+        t < 2.6f -> {
+            val u = teil(t, 0.8f, 2.6f)
+            val p = linie(tippen, schweben, sanft(teil(u, 0f, 0.5f)))
+            val r = 0.045f * sin(u * PI.toFloat())
+            Offset(p.x + cos(u * TAU * 2f) * r, p.y + sin(u * TAU * 2f) * r * 0.7f)
+        }
+        t < RUNDE_AB -> linie(schweben, ersteZeile, sanft(teil(t, 2.6f, RUNDE_AB)))
+        // schreiben: entlang der Zeile, dann im Bogen zur nächsten
+        c < SCHREIBEN_BIS -> {
+            val z = (c / ZEILE_DAUER).toInt().coerceAtMost(ZEILEN - 1)
+            val f = (c - z * ZEILE_DAUER) / ZEILE_DAUER
+            val (x0, laenge, y0) = zeile(z)
+            if (f < 0.78f) {
+                val u = f / 0.78f
+                val p = aufSeite(x0 + laenge * u, y0)
+                Offset(p.x, p.y - 0.006f + sin(u * laenge * 70f) * 0.005f)
+            } else {
+                val n = zeile((z + 1).coerceAtMost(ZEILEN - 1))
+                val ende = aufSeite(x0 + laenge, y0)
+                val ziel = if (z + 1 < ZEILEN) aufSeite(n.first, n.third) else aufSeite(0.95f, 0.85f)
+                val u = sanft((f - 0.78f) / 0.22f)
+                val p = linie(ende, ziel, u)
+                Offset(p.x, p.y - 0.035f * sin(u * PI.toFloat()))
+            }
+        }
+        // zur Blattecke
+        c < BLAETTERN_AB -> linie(aufSeite(0.95f, 0.85f), aufSeite(1.0f, 0.8f), sanft(teil(c, SCHREIBEN_BIS, BLAETTERN_AB)))
+        // die Blattkante führen, während die Seite umschlägt
+        c < BLAETTERN_AB + BLAETTERN_DAUER -> {
+            val wk = blaetterWinkel(t).coerceAtLeast(0f) / 180f * PI.toFloat()
+            Offset(B_MITTE + B_BREIT * cos(wk), B_OBEN + B_HOCH * 0.8f - 0.16f * sin(wk))
+        }
+        // zurück zur ersten Zeile
+        else -> {
+            val links = Offset(B_MITTE - B_BREIT * cos(8f / 180f * PI.toFloat()), B_OBEN + B_HOCH * 0.8f - 0.16f * sin(8f / 180f * PI.toFloat()))
+            val u = sanft(teil(c, BLAETTERN_AB + BLAETTERN_DAUER, RUNDE))
+            val p = linie(links, ersteZeile, u)
+            Offset(p.x, p.y - 0.1f * sin(u * PI.toFloat()))
+        }
+    }
+}
+
+/** Stabspitze auf dem Bildschirm: mit Neigung, Schweben und Verschiebung des Buchs. */
+private fun stabImRaum(t: Float): Offset {
+    val p = stabImBuch(t)
+    val zu = 1f - deckelWinkel(t) / 180f
+    return Offset(
+        p.x - (B_BREIT + 0.022f) / 2f * zu,
+        0.5f + (p.y - 0.5f) * 0.96f + sin(t * 1.15f) * 0.012f,
+    )
+}
+
+/** Lichtring, der sich beim Antippen über den Deckel ausbreitet. */
+private fun DrawScope.tippRing(t: Float, hell: Color) {
+    val u = teil(t, 0.62f, 1.4f)
+    if (u <= 0f || u >= 1f) return
+    val p = stabImRaum(0.62f)
+    val c = Offset(p.x * size.width, p.y * size.height)
+    val r = size.width * (0.03f + 0.3f * sanft(u))
+    drawOval(hell.copy(alpha = 0.7f * (1f - u)), Offset(c.x - r, c.y - r * 0.6f), Size(r * 2f, r * 1.2f), style = Stroke(size.width * 0.008f * (1f - u * 0.6f)))
+}
+
+/** Der Zauberstab: neigt sich in Bewegungsrichtung, Griff mit Goldring, leuchtende Spitze. */
+private fun DrawScope.buchStab(t: Float, dunkel: Color, mittel: Color, hell: Color, schatten: Color) {
+    val w = size.width
+    val h = size.height
+    val p = stabImRaum(t)
+    val vorher = stabImRaum((t - 0.05f).coerceAtLeast(0f))
+    val tempoX = (p.x - vorher.x) / 0.05f
+    val tempoY = (p.y - vorher.y) / 0.05f
+    // Grundhaltung schräg nach oben rechts, kippt mit der Bewegung nach
+    val winkel = (-52f + (tempoX * 22f).coerceIn(-20f, 20f) - (tempoY * 12f).coerceIn(-12f, 12f) + sin(t * 2.1f) * 3f) / 180f * PI.toFloat()
+    val spitze = Offset(p.x * w, p.y * h)
+    val laenge = w * 0.30f
+    val ende = Offset(spitze.x + cos(winkel) * laenge, spitze.y + sin(winkel) * laenge)
+    val griff = Offset(spitze.x + cos(winkel) * laenge * 0.66f, spitze.y + sin(winkel) * laenge * 0.66f)
+    translate(w * 0.008f, w * 0.014f) { drawLine(schatten, spitze, ende, w * 0.026f, StrokeCap.Round) }
+    drawLine(Brush.linearGradient(listOf(mittel, dunkel), spitze, ende), spitze, ende, w * 0.02f, StrokeCap.Round)
+    drawLine(Brush.linearGradient(listOf(dunkel, mittel, dunkel), griff, ende), griff, ende, w * 0.032f, StrokeCap.Round)
+    drawCircle(hell, w * 0.018f, griff)
+    drawCircle(mittel, w * 0.012f, ende)
+    val schreibt = geschrieben(t).let { it > 0f && it < ZEILEN }
+    val tippt = teil(t, 0.5f, 0.62f) * (1f - teil(t, 0.62f, 0.9f))
+    val glanz = w * (0.05f + 0.05f * tippt + if (schreibt) 0.015f else 0f) * (0.85f + 0.15f * sin(t * TAU * 1.7f))
+    drawCircle(Brush.radialGradient(listOf(hell.copy(alpha = 0.6f), Color.Transparent), spitze, glanz), glanz, spitze)
+    drawPath(stern(spitze, w * (0.022f + 0.02f * tippt) * (0.85f + 0.15f * sin(t * TAU * 3f))), hell)
 }
 
 /** Rechter Buchblock mit Rückdeckel, Schriftzeilen, Schatten der Blätter und Licht. */
@@ -329,15 +508,23 @@ private fun DrawScope.buchBlock(
         drawLine(mittel.copy(alpha = 0.7f), Offset(mitte + breit + rand * 0.2f * i, oben - rand * 0.1f * i), Offset(mitte + breit + rand * 0.2f * i, unten + rand * 0.1f * i), 1f)
     }
     drawRect(Brush.horizontalGradient(listOf(mittel, hell, hell), mitte, mitte + breit), Offset(mitte, oben), Size(breit, hoch))
-    // Schriftzeilen und Initiale
-    val a = 0.5f * offen
-    if (a > 0f) {
-        drawRect(dunkel.copy(alpha = a), Offset(mitte + breit * 0.14f, oben + hoch * 0.14f), Size(breit * 0.16f, breit * 0.16f))
-        for (z in 0 until 8) {
-            val y = oben + hoch * (0.17f + z * 0.095f)
-            val x0 = mitte + breit * (if (z < 2) 0.36f else 0.14f)
-            val laenge = if (z % 4 == 3) 0.4f else 0.72f - (if (z < 2) 0.22f else 0f)
-            drawLine(dunkel.copy(alpha = a), Offset(x0, y), Offset(x0 + breit * laenge, y), breit * 0.018f, StrokeCap.Round)
+    // Schriftzeilen: der Zauberstab schreibt sie Zeile für Zeile, frische Tinte glüht golden
+    val schrift = geschrieben(t)
+    if (schrift > 0f) {
+        drawRect(dunkel.copy(alpha = 0.55f * teil(schrift, 0f, 0.4f)), Offset(mitte + breit * 0.14f, oben + hoch * 0.14f), Size(breit * 0.16f, breit * 0.16f))
+        for (z in 0 until ZEILEN) {
+            val anteil = (schrift - z).coerceIn(0f, 1f)
+            if (anteil <= 0f) break
+            val (x0, laenge, y0) = zeile(z)
+            val y = oben + hoch * y0
+            val start = Offset(mitte + breit * x0, y)
+            val ende = Offset(start.x + breit * laenge * anteil, y)
+            drawLine(dunkel.copy(alpha = 0.55f), start, ende, breit * 0.018f, StrokeCap.Round)
+            if (anteil < 1f) {
+                val glut = Offset(maxOf(start.x, ende.x - breit * 0.2f), y)
+                drawLine(Brush.horizontalGradient(listOf(Color.Transparent, hell), glut.x, ende.x), glut, ende, breit * 0.026f, StrokeCap.Round)
+                drawCircle(hell.copy(alpha = 0.6f), breit * 0.03f, ende)
+            }
         }
     }
     // Rinne in der Buchmitte
@@ -427,11 +614,11 @@ private fun DrawScope.seiteZeichnen(dunkel: Color, mittel: Color, hell: Color, r
     val h = size.height
     val farben = if (rinneLinks) listOf(mittel, hell, hell) else listOf(hell, hell, mittel)
     drawRect(Brush.horizontalGradient(farben, 0f, w))
-    for (z in 0 until 8) {
-        val y = h * (0.17f + z * 0.095f)
-        val laenge = if (z % 4 == 3) 0.4f else 0.72f
-        val x0 = if (rinneLinks) w * 0.14f else w * (0.86f - laenge)
-        drawLine(dunkel.copy(alpha = 0.35f), Offset(x0, y), Offset(x0 + w * laenge, y), w * 0.018f, StrokeCap.Round)
+    if (rinneLinks) drawRect(dunkel.copy(alpha = 0.55f), Offset(w * 0.14f, h * 0.14f), Size(w * 0.16f, w * 0.16f))
+    for (z in 0 until ZEILEN) {
+        val (x0, laenge, y0) = zeile(z)
+        val start = if (rinneLinks) w * x0 else w * (1f - x0 - laenge)
+        drawLine(dunkel.copy(alpha = if (rinneLinks) 0.55f else 0.35f), Offset(start, h * y0), Offset(start + w * laenge, h * y0), w * 0.018f, StrokeCap.Round)
     }
     drawRect(dunkel.copy(alpha = 0.25f), style = Stroke(1f))
 }
