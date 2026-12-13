@@ -27,14 +27,27 @@ object Seitenbild {
     /** Lädt ein Foto verkleinert (längste Kante höchstens [maxKante]) und richtig gedreht. */
     fun laden(context: Context, uri: Uri, maxKante: Int = 2400): Bitmap? = runCatching {
         val aufloeser = context.contentResolver
+        // Achtung: Beim reinen Ausmessen (inJustDecodeBounds) liefert decodeStream IMMER null –
+        // das ist kein Fehler. Nur ein Stream, der sich gar nicht öffnen lässt, ist einer.
         val masse = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        aufloeser.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, masse) } ?: return null
+        val stream = aufloeser.openInputStream(uri) ?: return null
+        stream.use { BitmapFactory.decodeStream(it, null, masse) }
         if (masse.outWidth <= 0 || masse.outHeight <= 0) return null
+        // Nur so groß dekodieren wie nötig (spart bei 50-Megapixel-Fotos sehr viel Speicher)
         var stichprobe = 1
-        while (max(masse.outWidth, masse.outHeight) / stichprobe > maxKante * 2) stichprobe *= 2
-        val roh = aufloeser.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = stichprobe })
-        } ?: return null
+        while (max(masse.outWidth, masse.outHeight) / (stichprobe * 2) >= maxKante) stichprobe *= 2
+        var roh: Bitmap? = null
+        while (roh == null && stichprobe <= 16) {
+            roh = try {
+                aufloeser.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = stichprobe })
+                } ?: return null
+            } catch (e: OutOfMemoryError) {
+                stichprobe *= 2
+                null
+            }
+        }
+        val bild = roh ?: return null
         val drehung = runCatching {
             aufloeser.openInputStream(uri)?.use {
                 when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
@@ -45,13 +58,13 @@ object Seitenbild {
                 }
             }
         }.getOrNull() ?: 0f
-        val faktor = min(1f, maxKante.toFloat() / max(roh.width, roh.height))
-        if (drehung == 0f && faktor >= 1f) return roh
+        val faktor = min(1f, maxKante.toFloat() / max(bild.width, bild.height))
+        if (drehung == 0f && faktor >= 1f) return bild
         val m = Matrix().apply {
             postScale(faktor, faktor)
             postRotate(drehung)
         }
-        Bitmap.createBitmap(roh, 0, 0, roh.width, roh.height, m, true).also { if (it != roh) roh.recycle() }
+        Bitmap.createBitmap(bild, 0, 0, bild.width, bild.height, m, true).also { if (it != bild) bild.recycle() }
     }.getOrNull()
 
     fun laden(context: Context, datei: File, maxKante: Int = 2400): Bitmap? = laden(context, Uri.fromFile(datei), maxKante)

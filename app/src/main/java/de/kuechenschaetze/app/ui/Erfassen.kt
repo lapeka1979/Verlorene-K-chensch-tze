@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -316,7 +317,8 @@ fun RezeptErfassen(
     val korrekturen = remember(context) { KorrekturSpeicher(context) }
     var gelerntAnzahl by remember { mutableIntStateOf(korrekturen.alle().size) }
     var liest by remember { mutableStateOf(false) }
-    var kameraDatei by remember { mutableStateOf<File?>(null) }
+    // Pfad statt File, damit er übersteht, wenn Android die App hinter der Kamera-App beendet
+    var kameraPfad by rememberSaveable { mutableStateOf<String?>(null) }
     var eckenAnfrage by remember { mutableStateOf<EckenAnfrage?>(null) }
     var bereichFuer by remember { mutableStateOf<Pair<Int, ImageBitmap>?>(null) }
 
@@ -383,8 +385,8 @@ fun RezeptErfassen(
         }
     }
     val kamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val datei = kameraDatei
-        kameraDatei = null
+        val datei = kameraPfad?.let { File(it) }
+        kameraPfad = null
         when {
             datei == null -> Unit
             ok && datei.length() > 0 -> fotosLesen(listOf(Uri.fromFile(datei))) { datei.delete() }
@@ -393,11 +395,11 @@ fun RezeptErfassen(
     }
     systemKameraStarten[0] = {
         val datei = bilder.neueEntwurfDatei()
-        kameraDatei = datei
+        kameraPfad = datei.path
         try {
             kamera.launch(dateiUri(context, datei))
         } catch (e: Exception) {
-            kameraDatei = null
+            kameraPfad = null
             meldung(context, "Keine Kamera-App gefunden.")
         }
     }
