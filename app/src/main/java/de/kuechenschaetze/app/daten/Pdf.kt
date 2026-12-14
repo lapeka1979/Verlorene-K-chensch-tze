@@ -281,7 +281,13 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
         trenner(s)
         s.abstand(6f)
 
-        if (edition == Edition.PRACHT && fotos.isNotEmpty()) foto(s, fotos.first(), messen)
+        // Die Zutaten gehören auf die erste Seite des Rezepts. Das Titelfoto der Prachtedition
+        // wird darum nur so groß, dass die Zutaten noch darunter passen; sonst kommt es auf Seite 2.
+        var fotoSpaeter = false
+        if (edition == Edition.PRACHT && fotos.isNotEmpty()) {
+            val fotoH = min(250f, hoehe - unten - s.y - zutatenHoehe(d) - 30f)
+            if (fotoH >= 110f) foto(s, fotos.first(), messen, maxH = fotoH) else fotoSpaeter = true
+        }
 
         zutaten(s, d)
 
@@ -291,8 +297,11 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
         }
 
         val schritte = r.zubereitung.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // Die Zubereitung beginnt immer erst auf der nächsten Seite, auch wenn auf Seite 1 noch Platz ist.
+        if (schritte.isNotEmpty() || fotoSpaeter) s.neueSeite()
+        if (fotoSpaeter) foto(s, fotos.first(), messen)
         if (schritte.isNotEmpty()) {
-            s.abstand(14f)
+            if (!fotoSpaeter) s.abstand(4f) else s.abstand(14f)
             s.block(layout("ZUBEREITUNG", abschnittStift), 8f)
             val nrStift = stift(kapitelSchrift, textStift.textSize, rot)
             schritte.forEachIndexed { i, schritt ->
@@ -386,6 +395,14 @@ class PdfErsteller(private val context: Context, private val edition: Edition) {
      * wird sie etwas enger oder zweispaltig gesetzt oder beginnt auf einer neuen Seite;
      * notfalls wird die Schrift so weit verkleinert, bis sie auf eine Seite passt.
      */
+    /** Höhe der Zutatenliste in der engsten Form, die [zutaten] noch ohne neue Seite verwendet. */
+    private fun zutatenHoehe(d: RezeptMitZutaten): Float {
+        val kopfH = layout("ZUTATEN", abschnittStift).height + 8f
+        return listOf(0.85f to 1, 0.9f to 2).minOf { (skala, spalten) ->
+            kopfH + blockHoehe(zutatenPosten(d, skala, spaltenBreite(spalten)), spalten)
+        }
+    }
+
     private fun zutaten(s: Schreiber, d: RezeptMitZutaten) {
         val r = d.rezept
         val kopf = layout("ZUTATEN · FÜR ${r.portionen} ${if (r.portionen == 1) "PERSON" else "PERSONEN"}", abschnittStift)
